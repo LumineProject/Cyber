@@ -1,0 +1,1 @@
+fn main() -> i32 { when (true) { var x: i32 = 2; } return 0; }

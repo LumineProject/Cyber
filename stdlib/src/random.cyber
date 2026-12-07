@@ -1,0 +1,138 @@
+import "std/system";
+import "std/bits";
+
+// Cyber Standard Library — deterministic pseudo-random generation v0.11.
+// Random is a seedable xoshiro256** PRNG. It never accesses operating-system entropy,
+// making it suitable for simulations, tests and deterministic sandbox profiles.
+// Security-sensitive random values are provided separately by std/cryptorandom.
+
+struct Random {
+	priv var s0: u64;
+	priv var s1: u64;
+	priv var s2: u64;
+	priv var s3: u64;
+
+	priv static fn SplitMix64(state: u64*) -> u64 {
+		unsafe {
+			state[0usize] += 0x9E3779B97F4A7C15u64;
+			var z = state[0usize];
+			z = (z ^ (z >> 30u64)) * 0xBF58476D1CE4E5B9u64;
+			z = (z ^ (z >> 27u64)) * 0x94D049BB133111EBu64;
+			return z ^ (z >> 31u64);
+		}
+	}
+
+	new(seed: u64) {
+		var state = seed;
+		this.s0 = Random.SplitMix64(&state);
+		this.s1 = Random.SplitMix64(&state);
+		this.s2 = Random.SplitMix64(&state);
+		this.s3 = Random.SplitMix64(&state);
+		if ((this.s0 | this.s1 | this.s2 | this.s3) == 0u64) {
+			this.s0 = 1u64;
+		}
+	}
+
+	pub fn NextU64() -> u64 {
+		var result = BitOperations.RotateLeft(this.s1 * 5u64, 7u32) * 9u64;
+		var t = this.s1 << 17u64;
+		this.s2 ^= this.s0;
+		this.s3 ^= this.s1;
+		this.s1 ^= this.s2;
+		this.s0 ^= this.s3;
+		this.s2 ^= t;
+		this.s3 = BitOperations.RotateLeft(this.s3, 45u32);
+		return result;
+	}
+
+	pub fn NextU32() -> u32 {
+		return (this.NextU64() >> 32u64) as! u32;
+	}
+
+	pub fn NextBool() -> bool {
+		return (this.NextU64() & 1u64) != 0u64;
+	}
+
+	pub fn NextInt(maxExclusive: i32) -> i32 {
+		if (maxExclusive <= 0i32) {
+			trap("Random.NextInt maxExclusive must be positive.");
+		}
+		var bound = maxExclusive as! u32;
+		var threshold = (0u32 - bound) % bound;
+		while (true) {
+			var value = this.NextU32();
+			if (value >= threshold) {
+				return (value % bound) as! i32;
+			}
+		}
+		return 0i32;
+	}
+
+	pub fn NextInt(minInclusive: i32, maxExclusive: i32) -> i32 {
+		if (maxExclusive <= minInclusive) {
+			trap("Random.NextInt requires maxExclusive > minInclusive.");
+		}
+		var width64 = (maxExclusive as i64) - (minInclusive as i64);
+		if (width64 <= 2147483647i64) {
+			return minInclusive + this.NextInt(width64 as! i32);
+		}
+		var bound = width64 as! u64;
+		var threshold = (0u64 - bound) % bound;
+		while (true) {
+			var value = this.NextU64();
+			if (value >= threshold) {
+				return ((minInclusive as i64) + ((value % bound) as! i64)) as! i32;
+			}
+		}
+		return minInclusive;
+	}
+
+	pub fn NextDouble() -> f64 {
+		var value = this.NextU64() >> 11u64;
+		return (value as! f64) * (1.0f64 / 9007199254740992.0f64);
+	}
+
+	pub fn NextFloat() -> f32 {
+		var value = this.NextU32() >> 8u32;
+		return (value as! f32) * (1.0f32 / 16777216.0f32);
+	}
+
+	pub fn Fill(destination: Span<u8>) -> void {
+		var i: usize = 0usize;
+		while (i + 8usize <= destination.Length) {
+			var value = this.NextU64();
+			var j: usize = 0usize;
+			while (j < 8usize) {
+				destination[i + j] = (value >> ((j as u64) * 8u64)) as~ u8;
+				j += 1usize;
+			}
+			i += 8usize;
+		}
+		if (i < destination.Length) {
+			var value = this.NextU64();
+			var shift: u64 = 0u64;
+			while (i < destination.Length) {
+				destination[i] = (value >> shift) as~ u8;
+				shift += 8u64;
+				i += 1usize;
+			}
+		}
+	}
+
+	pub fn Shuffle<T>(values: Span<T>) -> void {
+		var i = values.Length;
+		while (i > 1usize) {
+			i -= 1usize;
+			var upper = i + 1usize;
+			if (upper > 2147483647usize) {
+				trap("Random.Shuffle span is too large.");
+			}
+			var j = this.NextInt(upper as! i32) as! usize;
+			if (i != j) {
+				var item = values[i];
+				values[i] = values[j];
+				values[j] = item;
+			}
+		}
+	}
+}

@@ -1,0 +1,10 @@
+fn probe(p: u32*) -> u32 {
+    unsafe {
+        Volatile.store<u32>(p, 3);
+        var x = Volatile.load<u32>(p);
+        Atomic.store(p, x, 2);
+        x = Atomic.load(p, 1);
+        x = Atomic.fetchAdd<u32>(p, 1, 4);
+        return Atomic.compareExchange<u32>(p, x, 9, 3, 1);
+    }
+}

@@ -1,0 +1,1 @@
+[Section(".cyber_test")] [Align(16)] var counter: u64 = 5u64; fn get() -> u64 { return counter; }

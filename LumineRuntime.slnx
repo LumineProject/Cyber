@@ -1,0 +1,17 @@
+<Solution>
+	<Folder Name="/Cyber/">
+		<Project Path="src/Cyber.Compiler/Cyber.Compiler.csproj" />
+	</Folder>
+	<Folder Name="/Runtime/">
+		<Project Path="src/Lumine.Runtime/Lumine.Runtime.csproj" />
+		<Project Path="src/Lumine.Runtime.Cli/Lumine.Runtime.Cli.csproj" />
+		<Project Path="src/Lumine.Runtime.Native/Lumine.Runtime.Native.csproj" />
+	</Folder>
+	<Folder Name="/Platform Tooling/">
+		<Project Path="src/Cyber.Build/Cyber.Build.csproj" />
+	</Folder>
+	<Folder Name="/Tests/">
+		<Project Path="tests/Cyber.Compiler.Tests/Cyber.Compiler.Tests.csproj" />
+		<Project Path="tests/Cyber.Build.Tests/Cyber.Build.Tests.csproj" />
+	</Folder>
+</Solution>

@@ -1,0 +1,8 @@
+{
+	"profiles": {
+		"Lumine.Runtime.Cli": {
+			"commandName": "Project",
+			"commandLineArgs": "demo"
+		}
+	}
+}

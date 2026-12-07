@@ -1,0 +1,213 @@
+{
+	"$schema": "http://json-schema.org/draft-07/schema#",
+	"title": "CYPKG v1 manifest",
+	"type": "object",
+	"properties": {
+		"formatVersion": {
+			"const": 1
+		},
+		"id": {
+			"type": "string",
+			"pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*(\\.[A-Za-z0-9][A-Za-z0-9_-]*)*$",
+			"maxLength": 128
+		},
+		"version": {
+			"type": "string",
+			"pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$"
+		},
+		"type": {
+			"enum": [
+				"library",
+				"native",
+				"mixed",
+				"framework",
+				"meta",
+				"assets"
+			]
+		},
+		"exports": {
+			"type": "object",
+			"additionalProperties": {
+				"type": "object",
+				"properties": {
+					"library": {
+						"oneOf": [
+							{
+								"type": "string",
+								"pattern": "^lib/.+\\.cylib$"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"targets": {
+						"type": [
+							"object",
+							"null"
+						],
+						"additionalProperties": {
+							"type": "string",
+							"pattern": "^lib/.+\\.cylib$"
+						}
+					}
+				},
+				"additionalProperties": false,
+				"anyOf": [
+					{
+						"required": [
+							"library"
+						]
+					},
+					{
+						"required": [
+							"targets"
+						]
+					}
+				]
+			}
+		},
+		"dependencies": {
+			"type": "object",
+			"additionalProperties": {
+				"$ref": "#/definitions/requirement"
+			}
+		},
+		"runtimes": {
+			"type": [
+				"array",
+				"null"
+			],
+			"items": {
+				"enum": [
+					"native",
+					"lumine"
+				]
+			}
+		},
+		"targets": {
+			"type": [
+				"array",
+				"null"
+			],
+			"items": {
+				"type": "string"
+			}
+		},
+		"description": {
+			"type": [
+				"string",
+				"null"
+			]
+		},
+		"license": {
+			"type": [
+				"string",
+				"null"
+			]
+		},
+		"authors": {
+			"type": [
+				"array",
+				"null"
+			],
+			"items": {
+				"type": "string"
+			}
+		},
+		"targetDependencies": {
+			"type": [
+				"object",
+				"null"
+			],
+			"additionalProperties": {
+				"type": "object",
+				"additionalProperties": {
+					"$ref": "#/definitions/requirement"
+				}
+			}
+		},
+		"featureDependencies": {
+			"type": [
+				"object",
+				"null"
+			],
+			"additionalProperties": {
+				"type": "object",
+				"additionalProperties": {
+					"$ref": "#/definitions/requirement"
+				}
+			}
+		},
+		"compatibility": {
+			"type": [
+				"object",
+				"null"
+			],
+			"properties": {
+				"cyber": {
+					"type": [
+						"string",
+						"null"
+					]
+				},
+				"cylib": {
+					"type": [
+						"array",
+						"null"
+					],
+					"items": {
+						"type": "integer",
+						"minimum": 1
+					}
+				},
+				"runtimes": {
+					"type": [
+						"array",
+						"null"
+					],
+					"items": {
+						"enum": [
+							"native",
+							"lumine"
+						]
+					}
+				}
+			},
+			"additionalProperties": false
+		}
+	},
+	"required": [
+		"formatVersion",
+		"id",
+		"version",
+		"type",
+		"exports",
+		"dependencies"
+	],
+	"additionalProperties": false,
+	"definitions": {
+		"requirement": {
+			"oneOf": [
+				{
+					"type": "string",
+					"minLength": 1
+				},
+				{
+					"type": "object",
+					"properties": {
+						"version": {
+							"type": "string",
+							"default": "*"
+						},
+						"source": {
+							"type": "string",
+							"default": "official"
+						}
+					},
+					"additionalProperties": false
+				}
+			]
+		}
+	}
+}

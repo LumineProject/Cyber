@@ -1,0 +1,2 @@
+abstract class Base { abstract fn speak() -> void; }
+fn main() -> i32 { return 0; }

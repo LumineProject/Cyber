@@ -1,0 +1,1 @@
+struct Nested<T> { var x: List<List<List<T>>>; }

@@ -1,0 +1,1 @@
+fn main() -> i32 { try { var x: i32 = 1; } catch (e: Error) { return 3; } finally { return 4; } return 0; }

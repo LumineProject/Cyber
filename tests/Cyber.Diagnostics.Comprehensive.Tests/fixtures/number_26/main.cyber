@@ -1,0 +1,1 @@
+fn main() -> i32 { let value = 128i8; return 0; }

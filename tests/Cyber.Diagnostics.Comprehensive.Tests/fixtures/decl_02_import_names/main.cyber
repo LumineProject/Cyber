@@ -1,0 +1,2 @@
+from "std/math" import Add, Sin;
+fn main() -> i32 { return 0; }

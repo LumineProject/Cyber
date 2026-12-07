@@ -1,0 +1,32 @@
+Cyber P1 stage 1 deletion manifest
+
+Apply Cyber_P1_Stage1.patch to handle removals automatically.
+When using the changes-only ZIP instead, manually remove these obsolete paths:
+src/Cyber.Compiler/StandardLibrary/algorithm.cyber
+src/Cyber.Compiler/StandardLibrary/bits.cyber
+src/Cyber.Compiler/StandardLibrary/collections.cyber
+src/Cyber.Compiler/StandardLibrary/compression.cyber
+src/Cyber.Compiler/StandardLibrary/console.cyber
+src/Cyber.Compiler/StandardLibrary/core.cyber
+src/Cyber.Compiler/StandardLibrary/crypto.cyber
+src/Cyber.Compiler/StandardLibrary/cryptorandom.cyber
+src/Cyber.Compiler/StandardLibrary/encoding.cyber
+src/Cyber.Compiler/StandardLibrary/environment.cyber
+src/Cyber.Compiler/StandardLibrary/filesystem.cyber
+src/Cyber.Compiler/StandardLibrary/generators.cyber
+src/Cyber.Compiler/StandardLibrary/guid.cyber
+src/Cyber.Compiler/StandardLibrary/hashing.cyber
+src/Cyber.Compiler/StandardLibrary/io.cyber
+src/Cyber.Compiler/StandardLibrary/json.cyber
+src/Cyber.Compiler/StandardLibrary/math.cyber
+src/Cyber.Compiler/StandardLibrary/memory.cyber
+src/Cyber.Compiler/StandardLibrary/network.cyber
+src/Cyber.Compiler/StandardLibrary/numerics.cyber
+src/Cyber.Compiler/StandardLibrary/path.cyber
+src/Cyber.Compiler/StandardLibrary/random.cyber
+src/Cyber.Compiler/StandardLibrary/serialization.cyber
+src/Cyber.Compiler/StandardLibrary/string.cyber
+src/Cyber.Compiler/StandardLibrary/system.cyber
+src/Cyber.Compiler/StandardLibrary/text.cyber
+src/Cyber.Compiler/StandardLibrary/time.cyber
+src/Cyber.Compiler/StandardLibrary/uri.cyber

@@ -1,0 +1,188 @@
+import "std/string";
+
+// Cyber Standard Library — text helpers v0.10.
+
+struct Ascii {
+    pub static pure fn IsAscii(value: u8) -> bool { return value < 128u8; }
+    pub static pure fn IsDigit(value: u8) -> bool { return value >= 48u8 && value <= 57u8; }
+    pub static pure fn IsUpper(value: u8) -> bool { return value >= 65u8 && value <= 90u8; }
+    pub static pure fn IsLower(value: u8) -> bool { return value >= 97u8 && value <= 122u8; }
+    pub static pure fn IsLetter(value: u8) -> bool { return Ascii.IsUpper(value) || Ascii.IsLower(value); }
+    pub static pure fn IsLetterOrDigit(value: u8) -> bool { return Ascii.IsLetter(value) || Ascii.IsDigit(value); }
+    pub static pure fn IsWhiteSpace(value: u8) -> bool { return value == 32u8 || value == 9u8 || value == 10u8 || value == 13u8 || value == 11u8 || value == 12u8; }
+    pub static pure fn ToLower(value: u8) -> u8 { return Ascii.IsUpper(value) ? value + 32u8 : value; }
+    pub static pure fn ToUpper(value: u8) -> u8 { return Ascii.IsLower(value) ? value - 32u8 : value; }
+}
+
+readonly struct Rune {
+    priv var value: u32;
+
+    new(value: u32) {
+        if (!Rune.IsValidValue(value)) { trap("Rune value is not a Unicode scalar value."); }
+        this.value = value;
+    }
+
+    pub prop Value: u32 => this.value;
+    pub prop IsAscii: bool => this.value < 128u32;
+
+    pub static pure fn IsValidValue(value: u32) -> bool {
+        return value <= 0x10FFFFu32 && !(value >= 0xD800u32 && value <= 0xDFFFu32);
+    }
+
+    pub fn Utf8SequenceLength() -> usize {
+        if (this.value < 0x80u32) { return 1usize; }
+        if (this.value < 0x800u32) { return 2usize; }
+        if (this.value < 0x10000u32) { return 3usize; }
+        return 4usize;
+    }
+
+    pub fn EncodeUtf8(destination: Span<u8>) -> usize {
+        var needed = this.Utf8SequenceLength();
+        if (destination.Length < needed) { trap("Destination is too short for UTF-8 rune encoding."); }
+        var cp = this.value;
+        if (needed == 1usize) {
+            destination[0usize] = cp as u8;
+        } else if (needed == 2usize) {
+            destination[0usize] = (0xC0u32 | (cp >> 6u32)) as u8;
+            destination[1usize] = (0x80u32 | (cp & 0x3Fu32)) as u8;
+        } else if (needed == 3usize) {
+            destination[0usize] = (0xE0u32 | (cp >> 12u32)) as u8;
+            destination[1usize] = (0x80u32 | ((cp >> 6u32) & 0x3Fu32)) as u8;
+            destination[2usize] = (0x80u32 | (cp & 0x3Fu32)) as u8;
+        } else {
+            destination[0usize] = (0xF0u32 | (cp >> 18u32)) as u8;
+            destination[1usize] = (0x80u32 | ((cp >> 12u32) & 0x3Fu32)) as u8;
+            destination[2usize] = (0x80u32 | ((cp >> 6u32) & 0x3Fu32)) as u8;
+            destination[3usize] = (0x80u32 | (cp & 0x3Fu32)) as u8;
+        }
+        return needed;
+    }
+}
+
+struct Utf8 {
+    priv static pure fn IsContinuation(value: u8) -> bool { return (value & 0xC0u8) == 0x80u8; }
+
+    pub static fn TryDecodeNext(data: ReadOnlySpan<u8>, ref index: usize, out rune: Rune) -> bool {
+        if (index >= data.Length) { return false; }
+        var first = data[index];
+        var cp: u32 = 0u32;
+        var count: usize = 0usize;
+        if (first < 0x80u8) {
+            cp = first as u32; count = 1usize;
+        } else if (first >= 0xC2u8 && first <= 0xDFu8) {
+            if (index + 2usize > data.Length || !Utf8.IsContinuation(data[index + 1usize])) { return false; }
+            cp = ((first & 0x1Fu8) as u32) << 6u32;
+            cp |= (data[index + 1usize] & 0x3Fu8) as u32;
+            count = 2usize;
+        } else if (first >= 0xE0u8 && first <= 0xEFu8) {
+            if (index + 3usize > data.Length) { return false; }
+            var b1 = data[index + 1usize]; var b2 = data[index + 2usize];
+            if (!Utf8.IsContinuation(b1) || !Utf8.IsContinuation(b2)) { return false; }
+            if (first == 0xE0u8 && b1 < 0xA0u8) { return false; }
+            if (first == 0xEDu8 && b1 >= 0xA0u8) { return false; }
+            cp = ((first & 0x0Fu8) as u32) << 12u32;
+            cp |= ((b1 & 0x3Fu8) as u32) << 6u32;
+            cp |= (b2 & 0x3Fu8) as u32;
+            count = 3usize;
+        } else if (first >= 0xF0u8 && first <= 0xF4u8) {
+            if (index + 4usize > data.Length) { return false; }
+            var b1 = data[index + 1usize]; var b2 = data[index + 2usize]; var b3 = data[index + 3usize];
+            if (!Utf8.IsContinuation(b1) || !Utf8.IsContinuation(b2) || !Utf8.IsContinuation(b3)) { return false; }
+            if (first == 0xF0u8 && b1 < 0x90u8) { return false; }
+            if (first == 0xF4u8 && b1 > 0x8Fu8) { return false; }
+            cp = ((first & 0x07u8) as u32) << 18u32;
+            cp |= ((b1 & 0x3Fu8) as u32) << 12u32;
+            cp |= ((b2 & 0x3Fu8) as u32) << 6u32;
+            cp |= (b3 & 0x3Fu8) as u32;
+            count = 4usize;
+        } else {
+            return false;
+        }
+        rune = new Rune(cp);
+        index += count;
+        return true;
+    }
+
+    pub static fn IsValid(data: ReadOnlySpan<u8>) -> bool {
+        var index: usize = 0usize;
+        while (index < data.Length) {
+            var rune = new Rune(0u32);
+            if (!Utf8.TryDecodeNext(data, ref index, out rune)) { return false; }
+        }
+        return true;
+    }
+
+    pub static fn RuneCount(data: ReadOnlySpan<u8>) -> usize {
+        var index: usize = 0usize; var count: usize = 0usize;
+        while (index < data.Length) {
+            var rune = new Rune(0u32);
+            if (!Utf8.TryDecodeNext(data, ref index, out rune)) { trap("Invalid UTF-8 sequence."); }
+            count += 1usize;
+        }
+        return count;
+    }
+}
+
+when (target.runtime == .native) {
+    fn __textReleaseArray<T>(array: T[]) -> void { delete array; }
+}
+when (target.runtime == .lumine) {
+    fn __textReleaseArray<T>(array: T[]) -> void { }
+}
+
+class StringBuilder8 : IDisposable {
+    priv var buffer: u8[];
+    priv var length: usize;
+    priv var disposed: bool;
+
+    new() { this.buffer = new u8[64usize]; this.length = 0usize; this.disposed = false; }
+    new(capacity: usize) { this.buffer = new u8[capacity]; this.length = 0usize; this.disposed = false; }
+    finally { if (!this.disposed) { __textReleaseArray<u8>(this.buffer); } }
+
+    pub prop Length: usize => this.length;
+    pub prop Capacity: usize => this.buffer.Length;
+    pub prop IsEmpty: bool => this.length == 0usize;
+
+    priv fn EnsureOpen() -> void { if (this.disposed) { trap("StringBuilder8 is disposed."); } }
+    priv fn EnsureCapacity(required: usize) -> void {
+        if (required <= this.buffer.Length) { return; }
+        var next = this.buffer.Length < 64usize ? 64usize : this.buffer.Length;
+        while (next < required) {
+            var doubled = next * 2usize;
+            if (doubled <= next) { next = required; break; }
+            next = doubled;
+        }
+        var replacement = new u8[next]; var i:usize=0usize;
+        while(i<this.length){replacement[i]=this.buffer[i];i+=1usize;}
+        var old=this.buffer; this.buffer=replacement; __textReleaseArray<u8>(old);
+    }
+
+    pub fn Append(value: u8) -> StringBuilder8 {
+        this.EnsureOpen(); if (this.length == ~0usize) { trap("StringBuilder8 length overflow."); }
+        this.EnsureCapacity(this.length+1usize); this.buffer[this.length]=value; this.length+=1usize; return this;
+    }
+
+    pub fn Append(value: ReadOnlySpan<u8>) -> StringBuilder8 {
+        this.EnsureOpen(); if (value.Length > (~0usize)-this.length) { trap("StringBuilder8 length overflow."); }
+        var start=this.length; this.EnsureCapacity(this.length+value.Length); var i:usize=0usize;
+        while(i<value.Length){this.buffer[start+i]=value[i];i+=1usize;} this.length+=value.Length; return this;
+    }
+
+    pub fn Append(value: string8) -> StringBuilder8 { return this.Append(value.AsSpan()); }
+
+    pub fn AppendRune(value: Rune) -> StringBuilder8 {
+        var bytes = stackalloc<u8>(4usize); var count=value.EncodeUtf8(new Span<u8>(bytes,4usize));
+        return this.Append(new ReadOnlySpan<u8>(bytes,count));
+    }
+
+    pub fn Clear() -> void { this.EnsureOpen(); this.length=0usize; }
+    pub fn AsSpan() -> ReadOnlySpan<u8> { this.EnsureOpen(); return new ReadOnlySpan<u8>(this.buffer,0usize,this.length); }
+    pub fn ToString() -> string8 {
+        this.EnsureOpen(); var result=new u8[this.length]; var i:usize=0usize;
+        while(i<this.length){result[i]=this.buffer[i];i+=1usize;} return new string8(result,result.Length);
+    }
+
+    pub fn Dispose() -> void {
+        if (this.disposed) { return; } __textReleaseArray<u8>(this.buffer); this.length=0usize; this.disposed=true;
+    }
+}

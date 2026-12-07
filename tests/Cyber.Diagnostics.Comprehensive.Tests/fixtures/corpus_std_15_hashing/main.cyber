@@ -1,0 +1,67 @@
+import "std/system";
+
+// Cyber Standard Library — non-cryptographic hashing/checksums v0.10.
+// Use std/crypto for authentication, password derivation or security-sensitive hashing.
+
+struct Fnv1a {
+    pub static fn Hash32(data: ReadOnlySpan<u8>) -> u32 {
+        var hash: u32 = 2166136261u32;
+        var i: usize = 0usize;
+        while (i < data.Length) {
+            hash ^= data[i] as u32;
+            hash *= 16777619u32;
+            i += 1usize;
+        }
+        return hash;
+    }
+
+    pub static fn Hash64(data: ReadOnlySpan<u8>) -> u64 {
+        var hash: u64 = 14695981039346656037u64;
+        var i: usize = 0usize;
+        while (i < data.Length) {
+            hash ^= data[i] as u64;
+            hash *= 1099511628211u64;
+            i += 1usize;
+        }
+        return hash;
+    }
+}
+
+struct Adler32 {
+    pub static fn Compute(data: ReadOnlySpan<u8>) -> u32 {
+        var a: u32 = 1u32;
+        var b: u32 = 0u32;
+        var i: usize = 0usize;
+        while (i < data.Length) {
+            // Process in bounded chunks so intermediate sums stay comfortably in u32.
+            var end = i + 5552usize;
+            if (end < i || end > data.Length) { end = data.Length; }
+            while (i < end) {
+                a += data[i] as u32;
+                b += a;
+                i += 1usize;
+            }
+            a %= 65521u32;
+            b %= 65521u32;
+        }
+        return (b << 16u32) | a;
+    }
+}
+
+struct Crc32 {
+    pub static fn Compute(data: ReadOnlySpan<u8>) -> u32 {
+        var crc: u32 = 0xFFFFFFFFu32;
+        var i: usize = 0usize;
+        while (i < data.Length) {
+            crc ^= data[i] as u32;
+            var bit: i32 = 0i32;
+            while (bit < 8i32) {
+                var mask: u32 = 0u32 - (crc & 1u32);
+                crc = (crc >> 1u32) ^ (0xEDB88320u32 & mask);
+                bit += 1i32;
+            }
+            i += 1usize;
+        }
+        return ~crc;
+    }
+}

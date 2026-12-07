@@ -1,0 +1,31 @@
+{
+	"schemaVersion": 1,
+	"name": "Game",
+	"root": "src/main.cyber",
+	"outputType": "library",
+	"output": "bin/libGame.a",
+	"optimization": "release",
+	"target": {
+		"runtime": "native",
+		"backend": "llvm",
+		"libraryKind": "static"
+	},
+	"language": "freestanding",
+	"mobile": {
+		"applicationId": "com.example.cybergame",
+		"displayName": "Cyber Mobile Demo",
+		"versionName": "1.1",
+		"versionCode": 2,
+		"minSdk": 26,
+		"targetSdk": 35,
+		"iosMinimum": "16.0",
+		"assets": "assets",
+		"java": {
+			"version": 17,
+			"home": null
+		},
+		"androidBridge": "native/android/bridge.cpp",
+		"androidOrientation": "portrait"
+	},
+	"packages": {}
+}

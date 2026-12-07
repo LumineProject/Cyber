@@ -1,0 +1,32 @@
+{
+	"schemaVersion": 1,
+	"name": "CyberHardwarePrimitives",
+	"root": "hardware.cyber",
+	"outputType": "library",
+	"language": "freestanding",
+	"target": {
+		"runtime": "native",
+		"backend": "llvm",
+		"libraryKind": "object",
+		"triple": "x86_64-unknown-none",
+		"freestanding": true,
+		"codegen": {
+			"noRedZone": true,
+			"framePointer": true,
+			"noBuiltins": true,
+			"codeModel": "kernel",
+			"relocationModel": "static",
+			"functionSections": true,
+			"dataSections": true
+		}
+	},
+	"link": {
+		"noStandardLibrary": true,
+		"memory": {
+			"alloc": "os_alloc",
+			"free": "os_free",
+			"copy": "os_copy",
+			"set": "os_set"
+		}
+	}
+}

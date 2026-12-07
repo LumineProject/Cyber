@@ -1,0 +1,1 @@
+var number: i8 = checked(120 + 20); fn main() -> i32 { return number as i32; }

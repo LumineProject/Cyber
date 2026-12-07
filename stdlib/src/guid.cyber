@@ -1,0 +1,115 @@
+import "std/system";
+import "std/string";
+import "std/cryptorandom";
+
+// Cyber Standard Library — UUID/GUID v0.11.
+// The byte representation follows RFC 4122/network order; formatting is canonical lowercase.
+
+readonly struct Guid : IEquatable<Guid> {
+	priv var bytes: u8[];
+
+	new(bytes: u8[]) {
+		if (bytes.Length != 16usize) {
+			trap("Guid requires exactly 16 bytes.");
+		}
+		var copy = new u8[16usize];
+		var i:usize=0usize;
+		while(i<16usize){copy[i]=bytes[i];i+=1usize;} this.bytes=copy;
+	}
+
+	pub static fn Empty() -> Guid {
+		return new Guid(new u8[16usize]);
+	}
+
+	pub static fn NewGuid() -> Guid {
+		var bytes=RandomNumberGenerator.GetBytes(16usize);
+		bytes[6usize]=(bytes[6usize]&0x0Fu8)|0x40u8;
+		bytes[8usize]=(bytes[8usize]&0x3Fu8)|0x80u8;
+		return new Guid(bytes);
+	}
+
+	priv static pure fn HexValue(value:u8)->i32 {
+		if(value>=48u8&&value<=57u8) {
+			return (value-48u8) as i32;
+		}
+		if(value>=65u8&&value<=70u8) {
+			return (value-65u8+10u8) as i32;
+		}
+		if(value>=97u8&&value<=102u8) {
+			return (value-97u8+10u8) as i32;
+		}
+		return -1i32;
+	}
+	priv static pure fn HexDigit(value:u8)->u8 {
+		return value<10u8 ? 48u8+value : 97u8+(value-10u8);
+	}
+
+	pub static fn TryParse(text: ReadOnlySpan<u8>, out result: Guid) -> bool {
+		result=Guid.Empty();
+		if(text.Length!=36usize) {
+			return false;
+		}
+		if(text[8usize]!=45u8||text[13usize]!=45u8||text[18usize]!=45u8||text[23usize]!=45u8) {
+			return false;
+		}
+		var raw=new u8[16usize];
+		var ti:usize=0usize;
+		var bi:usize=0usize;
+		while(ti<36usize){
+			if(ti==8usize||ti==13usize||ti==18usize||ti==23usize) {
+				ti+=1usize;
+				continue;
+			}
+			var hi=Guid.HexValue(text[ti]);
+			var lo=Guid.HexValue(text[ti+1usize]);
+			if(hi<0i32||lo<0i32) {
+				return false;
+			}
+			raw[bi]=((hi as u8)<<4u8)|(lo as u8);
+			bi+=1usize;
+			ti+=2usize;
+		}
+		result=new Guid(raw);
+		return true;
+	}
+
+	pub static fn Parse(text: ReadOnlySpan<u8>) -> Guid {
+		var result=Guid.Empty();
+		if(!Guid.TryParse(text,out result)){trap("Invalid GUID text.");} return result;
+	}
+
+	pub fn ToByteArray() -> u8[] {
+		var result=new u8[16usize];
+		var i:usize=0usize;
+		while(i<16usize){result[i]=this.bytes[i];i+=1usize;} return result;
+	}
+
+	pub fn ToString() -> string8 {
+		var output=new u8[36usize];
+		var oi:usize=0usize;
+		var i:usize=0usize;
+		while(i<16usize){
+			if(i==4usize||i==6usize||i==8usize||i==10usize) {
+				output[oi]=45u8;
+				oi+=1usize;
+			}
+			var value=this.bytes[i];
+			output[oi]=Guid.HexDigit((value>>4u8)&15u8);
+			output[oi+1usize]=Guid.HexDigit(value&15u8);
+			oi+=2usize;
+			i+=1usize;
+		}
+		return new string8(output,36usize);
+	}
+
+	pub fn Equals(other: Guid) -> bool {
+		var i:usize=0usize;
+		while(i<16usize){if(this.bytes[i]!=other.bytes[i]){return false;}i+=1usize;} return true;
+	}
+
+	pub fn GetHashCode() -> i32 {
+		var hash:u32=2166136261u32;
+		var i:usize=0usize;
+		while(i<16usize){hash^=this.bytes[i] as u32;hash*=16777619u32;i+=1usize;} return hash as i32;
+	}
+}

@@ -1,0 +1,192 @@
+// Cyber Standard Library — compile-time source generator API v0.9.
+//
+// Generator is ordinary Cyber source. The methods below are host calls exposed only while
+// cyberc executes a generator project inside Lumine. Generator code can inspect the complete
+// source graph, project/workspace metadata, target settings, additional files and Low IR.
+struct Generator {
+	[CompilerIntrinsic("cyber.generator.source_count")]
+	pub static fn SourceCount() -> i32;
+	[CompilerIntrinsic("cyber.generator.source_path")]
+	pub static fn SourcePath(index: i32) -> string;
+	[CompilerIntrinsic("cyber.generator.source_text")]
+	pub static fn SourceText(index: i32) -> string;
+
+	[CompilerIntrinsic("cyber.generator.additional_file_count")]
+	pub static fn AdditionalFileCount() -> i32;
+	[CompilerIntrinsic("cyber.generator.additional_file_path")]
+	pub static fn AdditionalFilePath(index: i32) -> string;
+	[CompilerIntrinsic("cyber.generator.additional_file_text")]
+	pub static fn AdditionalFileText(index: i32) -> string;
+
+	[CompilerIntrinsic("cyber.generator.ir_function_count")]
+	pub static fn IrFunctionCount() -> i32;
+	[CompilerIntrinsic("cyber.generator.ir_function_name")]
+	pub static fn IrFunctionName(index: i32) -> string;
+	[CompilerIntrinsic("cyber.generator.ir_function_text")]
+	pub static fn IrFunctionText(index: i32) -> string;
+
+	[CompilerIntrinsic("cyber.generator.project_name")]
+	pub static fn ProjectName() -> string;
+	[CompilerIntrinsic("cyber.generator.project_file")]
+	pub static fn ProjectFile() -> string;
+	[CompilerIntrinsic("cyber.generator.project_directory")]
+	pub static fn ProjectDirectory() -> string;
+	[CompilerIntrinsic("cyber.generator.workspace_name")]
+	pub static fn WorkspaceName() -> string;
+	[CompilerIntrinsic("cyber.generator.workspace_file")]
+	pub static fn WorkspaceFile() -> string;
+	[CompilerIntrinsic("cyber.generator.output_type")]
+	pub static fn OutputType() -> string;
+	[CompilerIntrinsic("cyber.generator.output_path")]
+	pub static fn OutputPath() -> string;
+	[CompilerIntrinsic("cyber.generator.entry_point")]
+	pub static fn EntryPoint() -> string;
+	[CompilerIntrinsic("cyber.generator.optimization")]
+	pub static fn Optimization() -> string;
+	[CompilerIntrinsic("cyber.generator.phase")]
+	pub static fn Phase() -> string;
+
+	[CompilerIntrinsic("cyber.generator.project_reference_count")]
+	pub static fn ProjectReferenceCount() -> i32;
+	[CompilerIntrinsic("cyber.generator.project_reference_name")]
+	pub static fn ProjectReferenceName(index: i32) -> string;
+	[CompilerIntrinsic("cyber.generator.project_reference_file")]
+	pub static fn ProjectReferenceFile(index: i32) -> string;
+
+	[CompilerIntrinsic("cyber.generator.target_runtime")]
+	pub static fn TargetRuntime() -> string;
+	[CompilerIntrinsic("cyber.generator.target_backend")]
+	pub static fn TargetBackend() -> string;
+	[CompilerIntrinsic("cyber.generator.target_triple")]
+	pub static fn TargetTriple() -> string;
+	[CompilerIntrinsic("cyber.generator.target_cpu")]
+	pub static fn TargetCpu() -> string;
+	[CompilerIntrinsic("cyber.generator.target_features")]
+	pub static fn TargetFeatures() -> string;
+	[CompilerIntrinsic("cyber.generator.target_freestanding")]
+	pub static fn IsFreestanding() -> bool;
+	[CompilerIntrinsic("cyber.generator.feature_enabled")]
+	pub static fn FeatureEnabled(name: string) -> bool;
+	[CompilerIntrinsic("cyber.generator.feature_count")]
+	pub static fn FeatureCount() -> i32;
+	[CompilerIntrinsic("cyber.generator.feature_name")]
+	pub static fn FeatureName(index: i32) -> string;
+	[CompilerIntrinsic("cyber.generator.feature_value")]
+	pub static fn FeatureValue(index: i32) -> bool;
+
+	// hintName can be a nested generated path such as "Serialization/User.g.cyber".
+	// Absolute paths and '.'/'..' path segments are rejected by the host.
+	[CompilerIntrinsic("cyber.generator.add_source")]
+	pub static fn AddSource(hintName: string, source: string) -> void;
+
+	[CompilerIntrinsic("cyber.generator.report_info")]
+	pub static fn ReportInfo(message: string) -> void;
+	[CompilerIntrinsic("cyber.generator.report_warning")]
+	pub static fn ReportWarning(message: string) -> void;
+	[CompilerIntrinsic("cyber.generator.report_error")]
+	pub static fn ReportError(message: string) -> void;
+
+	[CompilerIntrinsic("cyber.generator.report_info_at")]
+	pub static fn ReportInfoAt(sourceIndex: i32, start: i32, length: i32, message: string) -> void;
+	[CompilerIntrinsic("cyber.generator.report_warning_at")]
+	pub static fn ReportWarningAt(sourceIndex: i32, start: i32, length: i32, message: string) -> void;
+	[CompilerIntrinsic("cyber.generator.report_error_at")]
+	pub static fn ReportErrorAt(sourceIndex: i32, start: i32, length: i32, message: string) -> void;
+}
+
+
+readonly struct GeneratorSourceFile {
+	priv var index: i32;
+	new(index: i32) {
+		this.index = index;
+	}
+	pub prop Index: i32 => this.index;
+	pub prop Path: string => Generator.SourcePath(this.index);
+	pub prop Text: string => Generator.SourceText(this.index);
+}
+
+readonly struct GeneratorAdditionalFile {
+	priv var index: i32;
+	new(index: i32) {
+		this.index = index;
+	}
+	pub prop Index: i32 => this.index;
+	pub prop Path: string => Generator.AdditionalFilePath(this.index);
+	pub prop Text: string => Generator.AdditionalFileText(this.index);
+}
+
+struct GeneratorFiles {
+	pub static fn Source(index: i32) -> GeneratorSourceFile {
+		if (index < 0i32 || index >= Generator.SourceCount()) {
+			trap("Generator source index is outside the valid range.");
+		}
+		return new GeneratorSourceFile(index);
+	}
+
+	pub static fn Additional(index: i32) -> GeneratorAdditionalFile {
+		if (index < 0i32 || index >= Generator.AdditionalFileCount()) {
+			trap("Generator additional-file index is outside the valid range.");
+		}
+		return new GeneratorAdditionalFile(index);
+	}
+}
+
+readonly struct GeneratorProjectReference {
+	priv var index: i32;
+	new(index: i32) {
+		this.index = index;
+	}
+	pub prop Index: i32 => this.index;
+	pub prop Name: string => Generator.ProjectReferenceName(this.index);
+	pub prop ProjectFile: string => Generator.ProjectReferenceFile(this.index);
+}
+
+readonly struct GeneratorFeature {
+	priv var index: i32;
+	new(index: i32) {
+		this.index = index;
+	}
+	pub prop Index: i32 => this.index;
+	pub prop Name: string => Generator.FeatureName(this.index);
+	pub prop Enabled: bool => Generator.FeatureValue(this.index);
+}
+
+// Strongly named source helpers over the raw host ABI. Generators can depend on this
+// source API rather than spelling compiler intrinsic names directly.
+struct GeneratorContext {
+	pub static fn Source(index: i32) -> GeneratorSourceFile {
+		return GeneratorFiles.Source(index);
+	}
+
+	pub static fn AdditionalFile(index: i32) -> GeneratorAdditionalFile {
+		return GeneratorFiles.Additional(index);
+	}
+
+	pub static fn ProjectReference(index: i32) -> GeneratorProjectReference {
+		if (index < 0i32 || index >= Generator.ProjectReferenceCount()) {
+			trap("Generator project-reference index is outside the valid range.");
+		}
+		return new GeneratorProjectReference(index);
+	}
+
+	pub static fn Feature(index: i32) -> GeneratorFeature {
+		if (index < 0i32 || index >= Generator.FeatureCount()) {
+			trap("Generator feature index is outside the valid range.");
+		}
+		return new GeneratorFeature(index);
+	}
+
+	pub static fn AddSource(hintName: string, source: string) -> void {
+		Generator.AddSource(hintName, source);
+	}
+
+	pub static fn Info(message: string) -> void {
+		Generator.ReportInfo(message);
+	}
+	pub static fn Warning(message: string) -> void {
+		Generator.ReportWarning(message);
+	}
+	pub static fn Error(message: string) -> void {
+		Generator.ReportError(message);
+	}
+}

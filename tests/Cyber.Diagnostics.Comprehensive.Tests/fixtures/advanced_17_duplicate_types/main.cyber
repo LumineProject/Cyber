@@ -1,0 +1,1 @@
+struct A { var x:i32; } struct A { var y:i32; } fn main()->i32{return 0;}

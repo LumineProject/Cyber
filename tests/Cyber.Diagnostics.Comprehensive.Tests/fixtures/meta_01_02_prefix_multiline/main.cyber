@@ -1,0 +1,2 @@
+/* random /* nested */ comment */
+fn main() -> i32 { return (7 + 7) * 3; }

@@ -1,0 +1,390 @@
+// Cyber Standard Library — Math v0.11
+// Ordinary Cyber implementation. The compiler has no std.math dispatch table.
+
+struct Math {
+	pub static pure fn Pi() -> f64 {
+		return 3.14159265358979323846264338327950288f64;
+	}
+	pub static pure fn Tau() -> f64 {
+		return 6.28318530717958647692528676655900576f64;
+	}
+	pub static pure fn E() -> f64 {
+		return 2.71828182845904523536028747135266250f64;
+	}
+
+	pub static pure fn Abs(value: f64) -> f64 {
+		if (value == 0.0f64) {
+			return 0.0f64;
+		}
+		return value < 0.0f64 ? 0.0f64 - value : value;
+	}
+	pub static pure fn Abs(value: f32) -> f32 {
+		return value < 0.0f32 ? 0.0f32 - value : value;
+	}
+	pub static pure fn Abs(value: i32) -> i32 {
+		if (value == (-2147483647i32 - 1i32)) {
+			trap("Math.Abs overflow.");
+		}
+		return value < 0i32 ? 0i32 - value : value;
+	}
+	pub static pure fn Abs(value: i64) -> i64 {
+		if (value == (-9223372036854775807i64 - 1i64)) {
+			trap("Math.Abs overflow.");
+		}
+		return value < 0i64 ? 0i64 - value : value;
+	}
+
+	pub static pure fn Min<T>(a: T, b: T) -> T {
+		return a < b ? a : b;
+	}
+	pub static pure fn Max<T>(a: T, b: T) -> T {
+		return a > b ? a : b;
+	}
+	pub static pure fn Clamp<T>(value: T, minimum: T, maximum: T) -> T {
+		if (maximum < minimum) {
+			trap("Math.Clamp maximum cannot be less than minimum.");
+		}
+		if (value < minimum) {
+			return minimum;
+		}
+		if (value > maximum) {
+			return maximum;
+		}
+		return value;
+	}
+
+	pub static pure fn Lerp(a: f64, b: f64, t: f64) -> f64 {
+		return a + ((b - a) * t);
+	}
+	pub static pure fn Lerp(a: f32, b: f32, t: f32) -> f32 {
+		return a + ((b - a) * t);
+	}
+
+	pub static pure fn Sqrt(value: f64) -> f64 {
+		if (value < 0.0f64) {
+			return 0.0f64 / 0.0f64;
+		}
+		if (value == 0.0f64 || !Math.IsFinite(value)) {
+			return value;
+		}
+
+		// Normalize by powers of four so Newton iteration always starts in a compact
+		// interval. This keeps convergence bounded even for subnormal/near-max f64.
+		var normalized = value;
+		var scale: i32 = 0i32;
+		while (normalized > 4.0f64) {
+			normalized *= 0.25f64;
+			scale += 1i32;
+		}
+		while (normalized < 0.25f64) {
+			normalized *= 4.0f64;
+			scale -= 1i32;
+		}
+		var x = normalized >= 1.0f64 ? normalized : 1.0f64;
+		var i: i32 = 0i32;
+		while (i < 12i32) {
+			x = 0.5f64 * (x + normalized / x);
+			i += 1i32;
+		}
+		return x * Math.PowI(2.0f64, scale);
+	}
+
+	// For huge arguments first halve exactly in binary until quotient-based range
+	// reduction is numerically useful, then reconstruct sin/cos with double-angle.
+	// This bounds work to roughly the f64 exponent range rather than |value| / tau.
+	priv static pure fn ReduceTrigArgument(value: f64, out doublings: i32) -> f64 {
+		doublings = 0i32;
+		if (!Math.IsFinite(value)) {
+			return value - value;
+		}
+		var x = value;
+		while (Math.Abs(x) > 1000000000000.0f64) {
+			x *= 0.5f64;
+			doublings += 1i32;
+		}
+		var tau = Math.Tau();
+		var turns = (x / tau) as~ i64;
+		x -= (turns as~ f64) * tau;
+		var pi = Math.Pi();
+		if (x > pi) {
+			x -= tau;
+		}
+		if (x < 0.0f64 - pi) {
+			x += tau;
+		}
+		return x;
+	}
+
+	priv static pure fn SinPolynomial(x: f64) -> f64 {
+		var x2 = x * x;
+		return x * (1.0f64
+			+ x2 * (-0.16666666666666666f64
+			+ x2 * (0.008333333333333333f64
+			+ x2 * (-0.0001984126984126984f64
+			+ x2 * (0.0000027557319223985893f64
+			+ x2 * (-0.00000002505210838544172f64
+			+ x2 * 0.00000000016059043836821615f64))))));
+	}
+
+	priv static pure fn CosPolynomial(x: f64) -> f64 {
+		var x2 = x * x;
+		return 1.0f64
+			+ x2 * (-0.5f64
+			+ x2 * (0.041666666666666664f64
+			+ x2 * (-0.001388888888888889f64
+			+ x2 * (0.0000248015873015873f64
+			+ x2 * (-0.0000002755731922398589f64
+			+ x2 * 0.00000000208767569878681f64)))));
+	}
+
+	pub static pure fn Sin(value: f64) -> f64 {
+		var doublings: i32 = 0i32;
+		var x = Math.ReduceTrigArgument(value, out doublings);
+		if (Math.IsNaN(x)) {
+			return x;
+		}
+		var sine = Math.SinPolynomial(x);
+		var cosine = Math.CosPolynomial(x);
+		while (doublings > 0i32) {
+			var nextSine = 2.0f64 * sine * cosine;
+			var nextCosine = cosine * cosine - sine * sine;
+			sine = nextSine;
+			cosine = nextCosine;
+			doublings -= 1i32;
+		}
+		return sine;
+	}
+
+	pub static pure fn Cos(value: f64) -> f64 {
+		var doublings: i32 = 0i32;
+		var x = Math.ReduceTrigArgument(value, out doublings);
+		if (Math.IsNaN(x)) {
+			return x;
+		}
+		var sine = Math.SinPolynomial(x);
+		var cosine = Math.CosPolynomial(x);
+		while (doublings > 0i32) {
+			var nextSine = 2.0f64 * sine * cosine;
+			var nextCosine = cosine * cosine - sine * sine;
+			sine = nextSine;
+			cosine = nextCosine;
+			doublings -= 1i32;
+		}
+		return cosine;
+	}
+
+	pub static pure fn Tan(value: f64) -> f64 {
+		return Math.Sin(value) / Math.Cos(value);
+	}
+
+	pub static pure fn PowI(value: f64, exponent: i32) -> f64 {
+		if (exponent == 0i32) {
+			return 1.0f64;
+		}
+		var negative = exponent < 0i32;
+		var power: u32 = negative ? (0u32 - (exponent as~ u32)) : exponent as! u32;
+		var base = value;
+		var result = 1.0f64;
+		while (power != 0u32) {
+			if ((power & 1u32) != 0u32) {
+				result = result * base;
+			}
+			base = base * base;
+			power = power >> 1u32;
+		}
+		return negative ? 1.0f64 / result : result;
+	}
+
+	pub static pure fn Exp(value: f64) -> f64 {
+		if (value != value) {
+			return value;
+		}
+		// IEEE-754 binary64 overflow/underflow boundaries. Early clamps also keep
+		// range reduction O(1) for very large magnitudes.
+		if (value > 709.7827128933839731f64) {
+			return 1.0f64 / 0.0f64;
+		}
+		if (value < -745.1332191019411084f64) {
+			return 0.0f64;
+		}
+		var ln2 = 0.69314718055994530941723212145817657f64;
+		var k = (value / ln2) as~ i32;
+		var r = value - (k as f64) * ln2;
+
+		var term = 1.0f64;
+		var sum = 1.0f64;
+		var n: i32 = 1i32;
+		while (n <= 18i32) {
+			term = term * r / (n as f64);
+			sum += term;
+			n += 1i32;
+		}
+		return sum * Math.PowI(2.0f64, k);
+	}
+
+
+	pub static pure fn IsNaN(value: f64) -> bool {
+		return value != value;
+	}
+	pub static pure fn IsFinite(value: f64) -> bool {
+		return !Math.IsNaN(value) && (value - value) == 0.0f64;
+	}
+	pub static pure fn Sign(value: f64) -> i32 {
+		if (Math.IsNaN(value)) {
+			trap("NaN has no sign.");
+		}
+		return value < 0.0f64 ? -1i32 : (value > 0.0f64 ? 1i32 : 0i32);
+	}
+	pub static pure fn Sign(value: i64) -> i32 {
+		return value < 0i64 ? -1i32 : (value > 0i64 ? 1i32 : 0i32);
+	}
+
+	pub static pure fn DegreesToRadians(value: f64) -> f64 {
+		return value * (Math.Pi() / 180.0f64);
+	}
+	pub static pure fn RadiansToDegrees(value: f64) -> f64 {
+		return value * (180.0f64 / Math.Pi());
+	}
+
+	pub static pure fn Truncate(value: f64) -> f64 {
+		if (!Math.IsFinite(value)) {
+			return value;
+		}
+		if (value >= 9223372036854775807.0f64 || value <= -9223372036854775808.0f64) {
+			return value;
+		}
+		return (value as~ i64) as~ f64;
+	}
+
+	pub static pure fn Floor(value: f64) -> f64 {
+		var t = Math.Truncate(value);
+		if (!Math.IsFinite(value) || t == value) {
+			return value;
+		}
+		return value < 0.0f64 ? t - 1.0f64 : t;
+	}
+
+	pub static pure fn Ceiling(value: f64) -> f64 {
+		var t = Math.Truncate(value);
+		if (!Math.IsFinite(value) || t == value) {
+			return value;
+		}
+		return value > 0.0f64 ? t + 1.0f64 : t;
+	}
+
+	// Midpoint rounding away from zero, deterministic across runtimes.
+	pub static pure fn Round(value: f64) -> f64 {
+		if (!Math.IsFinite(value)) {
+			return value;
+		}
+		return value >= 0.0f64 ? Math.Floor(value + 0.5f64) : Math.Ceiling(value - 0.5f64);
+	}
+
+	pub static pure fn Sqrt(value: f32) -> f32 {
+		return Math.Sqrt(value as f64) as~ f32;
+	}
+
+	pub static pure fn Cbrt(value: f64) -> f64 {
+		if (value == 0.0f64 || !Math.IsFinite(value)) {
+			return value;
+		}
+		var negative = value < 0.0f64;
+		var normalized = negative ? 0.0f64 - value : value;
+		var scale: i32 = 0i32;
+		while (normalized > 8.0f64) {
+			normalized *= 0.125f64;
+			scale += 1i32;
+		}
+		while (normalized < 0.125f64) {
+			normalized *= 8.0f64;
+			scale -= 1i32;
+		}
+		var x = normalized >= 1.0f64 ? normalized : 1.0f64;
+		var i: i32 = 0i32;
+		while (i < 14i32) {
+			x = (2.0f64 * x + normalized / (x * x)) / 3.0f64;
+			i += 1i32;
+		}
+		var result = x * Math.PowI(2.0f64, scale);
+		return negative ? 0.0f64 - result : result;
+	}
+
+	pub static pure fn Log(value: f64) -> f64 {
+		if (value < 0.0f64) {
+			return 0.0f64 / 0.0f64;
+		}
+		if (value == 0.0f64) {
+			return -1.0f64 / 0.0f64;
+		}
+		if (!Math.IsFinite(value)) {
+			return value;
+		}
+		var x = value;
+		var exponent: i32 = 0i32;
+		var upper = 1.4142135623730950488f64;
+		var lower = 0.7071067811865475244f64;
+		while (x > upper) {
+			x *= 0.5f64;
+			exponent += 1i32;
+		}
+		while (x < lower) {
+			x *= 2.0f64;
+			exponent -= 1i32;
+		}
+		var y = (x - 1.0f64) / (x + 1.0f64);
+		var y2 = y * y;
+		var term = y;
+		var sum = y;
+		var denominator: i32 = 3i32;
+		var n: i32 = 0i32;
+		while (n < 15i32) {
+			term *= y2;
+			sum += term / (denominator as f64);
+			denominator += 2i32;
+			n += 1i32;
+		}
+		return 2.0f64 * sum + (exponent as f64) * 0.69314718055994530941723212145817657f64;
+	}
+
+	pub static pure fn Log2(value: f64) -> f64 {
+		return Math.Log(value) * 1.44269504088896340735992468100189214f64;
+	}
+	pub static pure fn Log10(value: f64) -> f64 {
+		return Math.Log(value) * 0.43429448190325182765112891891660508f64;
+	}
+
+	pub static pure fn Pow(value: f64, exponent: f64) -> f64 {
+		if (exponent == 0.0f64) {
+			return 1.0f64;
+		}
+		if (value == 0.0f64) {
+			return exponent > 0.0f64 ? 0.0f64 : 1.0f64 / 0.0f64;
+		}
+		if (value < 0.0f64) {
+			var truncated = Math.Truncate(exponent);
+			if (truncated != exponent || exponent > 2147483647.0f64 || exponent < -2147483648.0f64) {
+				return 0.0f64 / 0.0f64;
+			}
+			return Math.PowI(value, exponent as! i32);
+		}
+		return Math.Exp(Math.Log(value) * exponent);
+	}
+
+	pub static pure fn Hypot(x: f64, y: f64) -> f64 {
+		var ax = Math.Abs(x);
+		var ay = Math.Abs(y);
+		if (!Math.IsFinite(ax) || !Math.IsFinite(ay)) {
+			if ((!Math.IsNaN(ax) && !Math.IsFinite(ax)) || (!Math.IsNaN(ay) && !Math.IsFinite(ay))) {
+				return 1.0f64 / 0.0f64;
+			}
+			return 0.0f64 / 0.0f64;
+		}
+		var maximum = ax > ay ? ax : ay;
+		if (maximum == 0.0f64) {
+			return 0.0f64;
+		}
+		var sx = ax / maximum;
+		var sy = ay / maximum;
+		return maximum * Math.Sqrt(sx * sx + sy * sy);
+	}
+}

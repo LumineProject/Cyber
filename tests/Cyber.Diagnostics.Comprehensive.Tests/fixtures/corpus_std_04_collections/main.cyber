@@ -1,0 +1,768 @@
+import "std/system";
+
+// Cyber Standard Library — System.Collections.Generic v0.10
+//
+// Concrete collections are implemented in Cyber over the source-owned Array<T> standard type.
+// There is no cyber.collections.* lowering in Cyber.Compiler for these implementations.
+
+interface IEnumerator<T> : IDisposable {
+    fn Current() -> T;
+    fn MoveNext() -> bool;
+}
+
+interface IEnumerable<T> {
+    fn GetEnumerator() -> IEnumerator<T>;
+}
+
+interface IReadOnlyCollection<T> : IEnumerable<T> {
+    prop Count: i32 { get; }
+}
+
+interface IReadOnlyList<T> : IReadOnlyCollection<T> {
+    fn Get(index: i32) -> T;
+}
+
+interface ICollection<T> : IEnumerable<T> {
+    prop Count: i32 { get; }
+    fn Add(value: T) -> void;
+    fn Contains(value: T) -> bool;
+    fn Clear() -> void;
+}
+
+interface IList<T> : ICollection<T> {
+    fn Get(index: i32) -> T;
+    fn Set(index: i32, value: T) -> void;
+    fn Insert(index: i32, value: T) -> void;
+    fn Remove(value: T) -> bool;
+    fn RemoveAt(index: i32) -> void;
+    fn IndexOf(value: T) -> i32;
+}
+
+interface ISet<T> : ICollection<T> {
+    fn Add(value: T) -> bool;
+    fn Remove(value: T) -> bool;
+}
+
+interface IReadOnlySet<T> : IReadOnlyCollection<T> {
+    fn Contains(value: T) -> bool;
+}
+
+when (target.runtime == .native) {
+    fn __collectionReleaseArray<T>(array: T[]) -> void {
+        delete array;
+    }
+}
+
+when (target.runtime == .lumine) {
+    fn __collectionReleaseArray<T>(array: T[]) -> void {
+        // Lumine runtime arrays are managed by the VM/GC. Replacing the owning reference
+        // is enough; the old storage is reclaimed when no longer reachable.
+    }
+}
+
+fn __collectionGrowthCapacity(current: i32, minimum: i32) -> i32 {
+    if (minimum < 0i32) { trap("Collection capacity overflow."); }
+    if (current >= minimum) { return current; }
+    if (current <= 0i32) { return minimum > 4i32 ? minimum : 4i32; }
+    var next = current > 1073741823i32 ? 2147483647i32 : current * 2i32;
+    return next < minimum ? minimum : next;
+}
+
+class ArrayEnumerator<T> : IEnumerator<T> {
+    priv var items: T[];
+    priv var count: i32;
+    priv var index: i32;
+    priv var hasCurrent: bool;
+
+    new(items: T[], count: i32) {
+        this.items = items;
+        this.count = count;
+        this.index = -1i32;
+        this.hasCurrent = false;
+    }
+
+    pub fn Current() -> T {
+        if (!this.hasCurrent || this.index < 0i32 || this.index >= this.count) {
+            trap("Enumerator is not positioned on an element.");
+        }
+        return this.items[this.index as usize];
+    }
+
+    pub fn MoveNext() -> bool {
+        if (this.count <= 0i32 || this.index >= this.count - 1i32) {
+            this.index = this.count;
+            this.hasCurrent = false;
+            return false;
+        }
+        this.index += 1i32;
+        this.hasCurrent = true;
+        return true;
+    }
+
+    pub fn Dispose() -> void { }
+}
+
+class List<T> : IList<T>, IReadOnlyList<T>, IDisposable {
+    priv var items: T[];
+    priv var count: i32;
+
+    new() {
+        this.items = new T[4usize];
+        this.count = 0i32;
+    }
+
+    new(capacity: i32) {
+        if (capacity < 0i32) { trap("List capacity cannot be negative."); }
+        var actual = capacity <= 0i32 ? 4i32 : capacity;
+        this.items = new T[actual as usize];
+        this.count = 0i32;
+    }
+
+    finally {
+        __collectionReleaseArray<T>(this.items);
+    }
+
+    pub prop Count: i32 => this.count;
+    pub prop Capacity: i32 => this.items.Length as i32;
+    pub prop IsEmpty: bool => this.count == 0i32;
+
+    priv fn EnsureCapacity(minimum: i32) -> void {
+        var capacity = this.Capacity;
+        if (capacity >= minimum) { return; }
+        var next = __collectionGrowthCapacity(capacity, minimum);
+        var replacement = new T[next as usize];
+        var i: i32 = 0i32;
+        while (i < this.count) {
+            replacement[i as usize] = this.items[i as usize];
+            i += 1i32;
+        }
+        var old = this.items;
+        this.items = replacement;
+        __collectionReleaseArray<T>(old);
+    }
+
+    priv fn ValidateIndex(index: i32) -> void {
+        if (index < 0i32 || index >= this.count) { trap("List index is outside the valid range."); }
+    }
+
+    priv fn ValidateInsertIndex(index: i32) -> void {
+        if (index < 0i32 || index > this.count) { trap("List insertion index is outside the valid range."); }
+    }
+
+    pub oper [](index: usize) -> T& {
+        if (index >= this.count as usize) { trap("List index is outside the valid range."); }
+        return &this.items[index];
+    }
+
+    pub fn Add(value: T) -> void {
+        if (this.count == 2147483647i32) { trap("List count overflow."); }
+        this.EnsureCapacity(this.count + 1i32);
+        this.items[this.count as usize] = value;
+        this.count += 1i32;
+    }
+
+    pub fn AddRange(values: ReadOnlySpan<T>) -> void {
+        if (values.Length == 0usize) { return; }
+        if (values.Length > 2147483647usize) { trap("List range is too large."); }
+        var additional = values.Length as i32;
+        if (this.count > 2147483647i32 - additional) { trap("List count overflow."); }
+        this.EnsureCapacity(this.count + additional);
+        var i: usize = 0usize;
+        while (i < values.Length) {
+            this.items[(this.count as usize) + i] = values[i];
+            i += 1usize;
+        }
+        this.count += additional;
+    }
+
+    pub fn Get(index: i32) -> T {
+        this.ValidateIndex(index);
+        return this.items[index as usize];
+    }
+
+    pub fn Set(index: i32, value: T) -> void {
+        this.ValidateIndex(index);
+        this.items[index as usize] = value;
+    }
+
+    pub fn TryGet(index: i32) -> Option<T> {
+        if (index < 0i32 || index >= this.count) { return .None; }
+        return .Some(this.items[index as usize]);
+    }
+
+    pub fn First() -> T {
+        if (this.count == 0i32) { trap("List is empty."); }
+        return this.items[0usize];
+    }
+
+    pub fn Last() -> T {
+        if (this.count == 0i32) { trap("List is empty."); }
+        return this.items[(this.count - 1i32) as usize];
+    }
+
+    pub fn Insert(index: i32, value: T) -> void {
+        this.ValidateInsertIndex(index);
+        if (this.count == 2147483647i32) { trap("List count overflow."); }
+        this.EnsureCapacity(this.count + 1i32);
+        var i = this.count;
+        while (i > index) {
+            this.items[i as usize] = this.items[(i - 1i32) as usize];
+            i -= 1i32;
+        }
+        this.items[index as usize] = value;
+        this.count += 1i32;
+    }
+
+    pub fn Remove(value: T) -> bool {
+        var index = this.IndexOf(value);
+        if (index < 0i32) { return false; }
+        this.RemoveAt(index);
+        return true;
+    }
+
+    pub fn RemoveAt(index: i32) -> void {
+        this.ValidateIndex(index);
+        var i = index;
+        while (i + 1i32 < this.count) {
+            this.items[i as usize] = this.items[(i + 1i32) as usize];
+            i += 1i32;
+        }
+        this.count -= 1i32;
+    }
+
+    pub fn RemoveRange(index: i32, count: i32) -> void {
+        if (index < 0i32 || count < 0i32 || index > this.count || count > this.count - index) {
+            trap("List removal range is outside the valid range.");
+        }
+        if (count == 0i32) { return; }
+        var source = index + count;
+        while (source < this.count) {
+            this.items[(source - count) as usize] = this.items[source as usize];
+            source += 1i32;
+        }
+        this.count -= count;
+    }
+
+    pub fn IndexOf(value: T) -> i32 {
+        var i: i32 = 0i32;
+        while (i < this.count) {
+            if (this.items[i as usize] == value) { return i; }
+            i += 1i32;
+        }
+        return -1i32;
+    }
+
+    pub fn Contains(value: T) -> bool { return this.IndexOf(value) >= 0i32; }
+
+    pub fn Clear() -> void {
+        var capacity = this.Capacity;
+        var replacement = new T[capacity as usize];
+        var old = this.items;
+        this.items = replacement;
+        this.count = 0i32;
+        __collectionReleaseArray<T>(old);
+    }
+
+    pub fn ToArray() -> T[] {
+        var result = new T[this.count as usize];
+        var i: i32 = 0i32;
+        while (i < this.count) {
+            result[i as usize] = this.items[i as usize];
+            i += 1i32;
+        }
+        return result;
+    }
+
+    pub fn AsSpan() -> Span<T> {
+        return new Span<T>(this.items, 0usize, this.count as usize);
+    }
+
+    pub fn AsReadOnlySpan() -> ReadOnlySpan<T> {
+        return new ReadOnlySpan<T>(this.items, 0usize, this.count as usize);
+    }
+
+    pub fn GetEnumerator() -> IEnumerator<T> {
+        return new ArrayEnumerator<T>(this.items, this.count);
+    }
+
+    pub fn Dispose() -> void {
+        this.Clear();
+    }
+}
+
+class Queue<T> : IReadOnlyCollection<T>, IDisposable {
+    priv var items: T[];
+    priv var head: i32;
+    priv var count: i32;
+
+    new() {
+        this.items = new T[4usize];
+        this.head = 0i32;
+        this.count = 0i32;
+    }
+
+    new(capacity: i32) {
+        if (capacity < 0i32) { trap("Queue capacity cannot be negative."); }
+        var actual = capacity <= 0i32 ? 4i32 : capacity;
+        this.items = new T[actual as usize];
+        this.head = 0i32;
+        this.count = 0i32;
+    }
+
+    finally { __collectionReleaseArray<T>(this.items); }
+
+    pub prop Count: i32 => this.count;
+    pub prop IsEmpty: bool => this.count == 0i32;
+
+    priv fn Capacity() -> i32 { return this.items.Length as i32; }
+
+    priv fn PhysicalIndex(logical: i32) -> i32 {
+        var capacity = this.Capacity();
+        return (((this.head as i64) + (logical as i64)) % (capacity as i64)) as i32;
+    }
+
+    priv fn EnsureCapacity(minimum: i32) -> void {
+        var capacity = this.Capacity();
+        if (capacity >= minimum) { return; }
+        var next = __collectionGrowthCapacity(capacity, minimum);
+        var replacement = new T[next as usize];
+        var i: i32 = 0i32;
+        while (i < this.count) {
+            replacement[i as usize] = this.items[this.PhysicalIndex(i) as usize];
+            i += 1i32;
+        }
+        var old = this.items;
+        this.items = replacement;
+        this.head = 0i32;
+        __collectionReleaseArray<T>(old);
+    }
+
+    pub fn Enqueue(value: T) -> void {
+        if (this.count == 2147483647i32) { trap("Queue count overflow."); }
+        this.EnsureCapacity(this.count + 1i32);
+        var tail = this.PhysicalIndex(this.count);
+        this.items[tail as usize] = value;
+        this.count += 1i32;
+    }
+
+    pub fn Dequeue() -> T {
+        if (this.count == 0i32) { trap("Queue is empty."); }
+        var value = this.items[this.head as usize];
+        this.head = (this.head + 1i32) % this.Capacity();
+        this.count -= 1i32;
+        if (this.count == 0i32) { this.head = 0i32; }
+        return value;
+    }
+
+    pub fn Peek() -> T {
+        if (this.count == 0i32) { trap("Queue is empty."); }
+        return this.items[this.head as usize];
+    }
+
+    pub fn TryDequeue() -> Option<T> {
+        if (this.count == 0i32) { return .None; }
+        return .Some(this.Dequeue());
+    }
+
+    pub fn TryPeek() -> Option<T> {
+        if (this.count == 0i32) { return .None; }
+        return .Some(this.items[this.head as usize]);
+    }
+
+    pub fn Contains(value: T) -> bool {
+        var i: i32 = 0i32;
+        while (i < this.count) {
+            if (this.items[this.PhysicalIndex(i) as usize] == value) { return true; }
+            i += 1i32;
+        }
+        return false;
+    }
+
+    pub fn Clear() -> void {
+        var capacity = this.Capacity();
+        var replacement = new T[capacity as usize];
+        var old = this.items;
+        this.items = replacement;
+        this.head = 0i32;
+        this.count = 0i32;
+        __collectionReleaseArray<T>(old);
+    }
+
+    pub fn ToArray() -> T[] {
+        var result = new T[this.count as usize];
+        var i: i32 = 0i32;
+        while (i < this.count) {
+            result[i as usize] = this.items[this.PhysicalIndex(i) as usize];
+            i += 1i32;
+        }
+        return result;
+    }
+
+    pub fn GetEnumerator() -> IEnumerator<T> {
+        var snapshot = this.ToArray();
+        return new ArrayEnumerator<T>(snapshot, this.count);
+    }
+
+    pub fn Dispose() -> void { this.Clear(); }
+}
+
+class Stack<T> : IReadOnlyCollection<T>, IDisposable {
+    priv var items: T[];
+    priv var count: i32;
+
+    new() {
+        this.items = new T[4usize];
+        this.count = 0i32;
+    }
+
+    new(capacity: i32) {
+        if (capacity < 0i32) { trap("Stack capacity cannot be negative."); }
+        var actual = capacity <= 0i32 ? 4i32 : capacity;
+        this.items = new T[actual as usize];
+        this.count = 0i32;
+    }
+
+    finally { __collectionReleaseArray<T>(this.items); }
+
+    pub prop Count: i32 => this.count;
+    pub prop IsEmpty: bool => this.count == 0i32;
+
+    priv fn EnsureCapacity(minimum: i32) -> void {
+        var capacity = this.items.Length as i32;
+        if (capacity >= minimum) { return; }
+        var next = __collectionGrowthCapacity(capacity, minimum);
+        var replacement = new T[next as usize];
+        var i: i32 = 0i32;
+        while (i < this.count) {
+            replacement[i as usize] = this.items[i as usize];
+            i += 1i32;
+        }
+        var old = this.items;
+        this.items = replacement;
+        __collectionReleaseArray<T>(old);
+    }
+
+    pub fn Push(value: T) -> void {
+        if (this.count == 2147483647i32) { trap("Stack count overflow."); }
+        this.EnsureCapacity(this.count + 1i32);
+        this.items[this.count as usize] = value;
+        this.count += 1i32;
+    }
+
+    pub fn Pop() -> T {
+        if (this.count == 0i32) { trap("Stack is empty."); }
+        this.count -= 1i32;
+        return this.items[this.count as usize];
+    }
+
+    pub fn Peek() -> T {
+        if (this.count == 0i32) { trap("Stack is empty."); }
+        return this.items[(this.count - 1i32) as usize];
+    }
+
+    pub fn TryPop() -> Option<T> {
+        if (this.count == 0i32) { return .None; }
+        return .Some(this.Pop());
+    }
+
+    pub fn TryPeek() -> Option<T> {
+        if (this.count == 0i32) { return .None; }
+        return .Some(this.items[(this.count - 1i32) as usize]);
+    }
+
+    pub fn Contains(value: T) -> bool {
+        var i: i32 = 0i32;
+        while (i < this.count) {
+            if (this.items[i as usize] == value) { return true; }
+            i += 1i32;
+        }
+        return false;
+    }
+
+    pub fn Clear() -> void {
+        var capacity = this.items.Length;
+        var replacement = new T[capacity];
+        var old = this.items;
+        this.items = replacement;
+        this.count = 0i32;
+        __collectionReleaseArray<T>(old);
+    }
+
+    pub fn ToArray() -> T[] {
+        var result = new T[this.count as usize];
+        var i: i32 = 0i32;
+        while (i < this.count) {
+            result[i as usize] = this.items[(this.count - 1i32 - i) as usize];
+            i += 1i32;
+        }
+        return result;
+    }
+
+    pub fn GetEnumerator() -> IEnumerator<T> {
+        var snapshot = this.ToArray();
+        return new ArrayEnumerator<T>(snapshot, this.count);
+    }
+
+    pub fn Dispose() -> void { this.Clear(); }
+}
+
+// Baseline HashSet semantics are implemented entirely in Cyber. The first implementation
+// deliberately uses a compact linear backing store; hashing/bucket policies can evolve in
+// stdlib without changing the language/compiler ABI.
+class HashSet<T> : ISet<T>, IReadOnlySet<T>, IDisposable {
+    priv var items: List<T>;
+
+    new() { this.items = new List<T>(); }
+    new(capacity: i32) { this.items = new List<T>(capacity); }
+
+    finally { delete this.items; }
+
+    pub prop Count: i32 => this.items.Count;
+    pub prop IsEmpty: bool => this.items.Count == 0i32;
+
+    pub fn Add(value: T) -> bool {
+        if (this.items.Contains(value)) { return false; }
+        this.items.Add(value);
+        return true;
+    }
+
+    pub fn Remove(value: T) -> bool { return this.items.Remove(value); }
+    pub fn Contains(value: T) -> bool { return this.items.Contains(value); }
+
+    pub fn UnionWith(values: ReadOnlySpan<T>) -> void {
+        var i: usize = 0usize;
+        while (i < values.Length) {
+            this.Add(values[i]);
+            i += 1usize;
+        }
+    }
+
+    pub fn ExceptWith(values: ReadOnlySpan<T>) -> void {
+        var i: usize = 0usize;
+        while (i < values.Length) {
+            this.Remove(values[i]);
+            i += 1usize;
+        }
+    }
+
+    pub fn IsSubsetOf(values: ReadOnlySpan<T>) -> bool {
+        var own = this.items.AsReadOnlySpan();
+        var i: usize = 0usize;
+        while (i < own.Length) {
+            var found = false;
+            var j: usize = 0usize;
+            while (j < values.Length) {
+                if (own[i] == values[j]) { found = true; break; }
+                j += 1usize;
+            }
+            if (!found) { return false; }
+            i += 1usize;
+        }
+        return true;
+    }
+
+    pub fn Clear() -> void { this.items.Clear(); }
+    pub fn ToArray() -> T[] { return this.items.ToArray(); }
+    pub fn GetEnumerator() -> IEnumerator<T> { return this.items.GetEnumerator(); }
+    pub fn Dispose() -> void { this.items.Clear(); }
+}
+
+readonly struct KeyValuePair<TKey, TValue> {
+    priv var key: TKey;
+    priv var value: TValue;
+
+    new(key: TKey, value: TValue) {
+        this.key = key;
+        this.value = value;
+    }
+
+    pub prop Key: TKey => this.key;
+    pub prop Value: TValue => this.value;
+}
+
+interface IReadOnlyDictionary<TKey, TValue> : IReadOnlyCollection<KeyValuePair<TKey, TValue>> {
+    fn ContainsKey(key: TKey) -> bool;
+    fn Get(key: TKey) -> TValue;
+    fn TryGetValue(key: TKey, out value: TValue) -> bool;
+}
+
+interface IDictionary<TKey, TValue> : IReadOnlyDictionary<TKey, TValue> {
+    fn Add(key: TKey, value: TValue) -> void;
+    fn Set(key: TKey, value: TValue) -> void;
+    fn Remove(key: TKey) -> bool;
+    fn Clear() -> void;
+}
+
+// Dictionary correctness is completely source-owned. The baseline uses compact parallel
+// arrays and linear key lookup. A future stdlib-only implementation may replace this with
+// open addressing/Robin-Hood hashing without changing compiler or VM ABI.
+class Dictionary<TKey, TValue> : IDictionary<TKey, TValue>, IDisposable {
+    priv var keys: TKey[];
+    priv var values: TValue[];
+    priv var count: i32;
+
+    new() {
+        this.keys = new TKey[4usize];
+        this.values = new TValue[4usize];
+        this.count = 0i32;
+    }
+
+    new(capacity: i32) {
+        if (capacity < 0i32) { trap("Dictionary capacity cannot be negative."); }
+        var actual = capacity <= 0i32 ? 4i32 : capacity;
+        this.keys = new TKey[actual as usize];
+        this.values = new TValue[actual as usize];
+        this.count = 0i32;
+    }
+
+    finally {
+        __collectionReleaseArray<TKey>(this.keys);
+        __collectionReleaseArray<TValue>(this.values);
+    }
+
+    pub prop Count: i32 => this.count;
+    pub prop IsEmpty: bool => this.count == 0i32;
+    pub prop Capacity: i32 => this.keys.Length as i32;
+
+    priv fn EnsureCapacity(minimum: i32) -> void {
+        var capacity = this.keys.Length as i32;
+        if (capacity >= minimum) { return; }
+        var next = __collectionGrowthCapacity(capacity, minimum);
+
+        var newKeys = new TKey[next as usize];
+        var newValues = new TValue[next as usize];
+        var i: i32 = 0i32;
+        while (i < this.count) {
+            newKeys[i as usize] = this.keys[i as usize];
+            newValues[i as usize] = this.values[i as usize];
+            i += 1i32;
+        }
+
+        var oldKeys = this.keys;
+        var oldValues = this.values;
+        this.keys = newKeys;
+        this.values = newValues;
+        __collectionReleaseArray<TKey>(oldKeys);
+        __collectionReleaseArray<TValue>(oldValues);
+    }
+
+    priv fn FindIndex(key: TKey) -> i32 {
+        var i: i32 = 0i32;
+        while (i < this.count) {
+            if (this.keys[i as usize] == key) { return i; }
+            i += 1i32;
+        }
+        return -1i32;
+    }
+
+    pub fn ContainsKey(key: TKey) -> bool { return this.FindIndex(key) >= 0i32; }
+
+    pub fn ContainsValue(value: TValue) -> bool {
+        var i: i32 = 0i32;
+        while (i < this.count) {
+            if (this.values[i as usize] == value) { return true; }
+            i += 1i32;
+        }
+        return false;
+    }
+
+    pub fn Add(key: TKey, value: TValue) -> void {
+        if (this.FindIndex(key) >= 0i32) { trap("An item with the same key already exists."); }
+        if (this.count == 2147483647i32) { trap("Dictionary count overflow."); }
+        this.EnsureCapacity(this.count + 1i32);
+        this.keys[this.count as usize] = key;
+        this.values[this.count as usize] = value;
+        this.count += 1i32;
+    }
+
+    pub fn Set(key: TKey, value: TValue) -> void {
+        var index = this.FindIndex(key);
+        if (index >= 0i32) {
+            this.values[index as usize] = value;
+            return;
+        }
+        this.Add(key, value);
+    }
+
+    pub fn Get(key: TKey) -> TValue {
+        var index = this.FindIndex(key);
+        if (index < 0i32) { trap("The requested dictionary key was not found."); }
+        return this.values[index as usize];
+    }
+
+    pub fn TryGet(key: TKey) -> Option<TValue> {
+        var index = this.FindIndex(key);
+        if (index < 0i32) { return .None; }
+        return .Some(this.values[index as usize]);
+    }
+
+    pub fn TryGetValue(key: TKey, out value: TValue) -> bool {
+        var index = this.FindIndex(key);
+        if (index < 0i32) { return false; }
+        value = this.values[index as usize];
+        return true;
+    }
+
+    pub fn Remove(key: TKey) -> bool {
+        var index = this.FindIndex(key);
+        if (index < 0i32) { return false; }
+        var i = index;
+        while (i + 1i32 < this.count) {
+            this.keys[i as usize] = this.keys[(i + 1i32) as usize];
+            this.values[i as usize] = this.values[(i + 1i32) as usize];
+            i += 1i32;
+        }
+        this.count -= 1i32;
+        return true;
+    }
+
+    pub fn Clear() -> void {
+        var capacity = this.keys.Length;
+        var newKeys = new TKey[capacity];
+        var newValues = new TValue[capacity];
+        var oldKeys = this.keys;
+        var oldValues = this.values;
+        this.keys = newKeys;
+        this.values = newValues;
+        this.count = 0i32;
+        __collectionReleaseArray<TKey>(oldKeys);
+        __collectionReleaseArray<TValue>(oldValues);
+    }
+
+    pub fn Keys() -> TKey[] {
+        var result = new TKey[this.count as usize];
+        var i: i32 = 0i32;
+        while (i < this.count) {
+            result[i as usize] = this.keys[i as usize];
+            i += 1i32;
+        }
+        return result;
+    }
+
+    pub fn Values() -> TValue[] {
+        var result = new TValue[this.count as usize];
+        var i: i32 = 0i32;
+        while (i < this.count) {
+            result[i as usize] = this.values[i as usize];
+            i += 1i32;
+        }
+        return result;
+    }
+
+    pub fn ToArray() -> KeyValuePair<TKey, TValue>[] {
+        var result = new KeyValuePair<TKey, TValue>[this.count as usize];
+        var i: i32 = 0i32;
+        while (i < this.count) {
+            result[i as usize] = new KeyValuePair<TKey, TValue>(this.keys[i as usize], this.values[i as usize]);
+            i += 1i32;
+        }
+        return result;
+    }
+
+    pub fn GetEnumerator() -> IEnumerator<KeyValuePair<TKey, TValue>> {
+        var snapshot = this.ToArray();
+        return new ArrayEnumerator<KeyValuePair<TKey, TValue>>(snapshot, this.count);
+    }
+
+    pub fn Dispose() -> void { this.Clear(); }
+}

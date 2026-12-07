@@ -1,0 +1,1 @@
+pure fn loopForever() -> i32 { while (true) {} return 0; } const X:i32=loopForever();

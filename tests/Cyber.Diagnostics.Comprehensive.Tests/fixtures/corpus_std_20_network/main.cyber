@@ -1,0 +1,185 @@
+import "std/system";
+
+// Cyber Standard Library — System.Net.Sockets v0.9
+//
+// TcpClient/UdpClient are ordinary Cyber classes. Cyber.Compiler has no networking
+// type-name lowering. Lumine exposes only raw socket syscalls; the pub ownership,
+// Span adaptation, disposal and property semantics live here in source.
+
+when (target.runtime == .lumine) {
+    [RuntimeImport("cyber.net.tcp.create")]
+    extern fn __tcpCreate() -> u64;
+    [RuntimeImport("cyber.net.tcp.connect")]
+    extern fn __tcpConnect(handle: u64, host: string, port: i32) -> bool;
+    [RuntimeImport("cyber.net.tcp.connected")]
+    extern fn __tcpConnected(handle: u64) -> bool;
+    [RuntimeImport("cyber.net.tcp.available")]
+    extern fn __tcpAvailable(handle: u64) -> i32;
+    [RuntimeImport("cyber.net.tcp.send")]
+    extern fn __tcpSend(handle: u64, data: u8*, length: usize) -> i32;
+    [RuntimeImport("cyber.net.tcp.send_string")]
+    extern fn __tcpSendString(handle: u64, text: string) -> i32;
+    [RuntimeImport("cyber.net.tcp.receive")]
+    extern fn __tcpReceive(handle: u64, data: u8*, length: usize) -> i32;
+    [RuntimeImport("cyber.net.tcp.dispose")]
+    extern fn __tcpDispose(handle: u64) -> void;
+
+    [RuntimeImport("cyber.net.udp.create")]
+    extern fn __udpCreate() -> u64;
+    [RuntimeImport("cyber.net.udp.connect")]
+    extern fn __udpConnect(handle: u64, host: string, port: i32) -> bool;
+    [RuntimeImport("cyber.net.udp.available")]
+    extern fn __udpAvailable(handle: u64) -> i32;
+    [RuntimeImport("cyber.net.udp.send")]
+    extern fn __udpSend(handle: u64, data: u8*, length: usize) -> i32;
+    [RuntimeImport("cyber.net.udp.send_to")]
+    extern fn __udpSendTo(handle: u64, data: u8*, length: usize, host: string, port: i32) -> i32;
+    [RuntimeImport("cyber.net.udp.receive")]
+    extern fn __udpReceive(handle: u64, data: u8*, length: usize) -> i32;
+    [RuntimeImport("cyber.net.udp.dispose")]
+    extern fn __udpDispose(handle: u64) -> void;
+}
+
+// Native networking intentionally remains a platform-library layer. Keeping the pub
+// classes source-owned means native projects get a deterministic diagnostic/trap rather
+// than compiler magic that cannot be lowered by the LLVM backend.
+when (target.runtime == .native) {
+    fn __networkNativeUnavailable() -> void {
+        trap("System.Net.Sockets native backend is not linked for this target yet.");
+    }
+    fn __tcpCreate() -> u64 { __networkNativeUnavailable(); return 0u64; }
+    fn __tcpConnect(handle: u64, host: string, port: i32) -> bool { __networkNativeUnavailable(); return false; }
+    fn __tcpConnected(handle: u64) -> bool { __networkNativeUnavailable(); return false; }
+    fn __tcpAvailable(handle: u64) -> i32 { __networkNativeUnavailable(); return 0i32; }
+    fn __tcpSend(handle: u64, data: u8*, length: usize) -> i32 { __networkNativeUnavailable(); return -1i32; }
+    fn __tcpSendString(handle: u64, text: string) -> i32 { __networkNativeUnavailable(); return -1i32; }
+    fn __tcpReceive(handle: u64, data: u8*, length: usize) -> i32 { __networkNativeUnavailable(); return -1i32; }
+    fn __tcpDispose(handle: u64) -> void { }
+
+    fn __udpCreate() -> u64 { __networkNativeUnavailable(); return 0u64; }
+    fn __udpConnect(handle: u64, host: string, port: i32) -> bool { __networkNativeUnavailable(); return false; }
+    fn __udpAvailable(handle: u64) -> i32 { __networkNativeUnavailable(); return 0i32; }
+    fn __udpSend(handle: u64, data: u8*, length: usize) -> i32 { __networkNativeUnavailable(); return -1i32; }
+    fn __udpSendTo(handle: u64, data: u8*, length: usize, host: string, port: i32) -> i32 { __networkNativeUnavailable(); return -1i32; }
+    fn __udpReceive(handle: u64, data: u8*, length: usize) -> i32 { __networkNativeUnavailable(); return -1i32; }
+    fn __udpDispose(handle: u64) -> void { }
+}
+
+class TcpClient : IDisposable {
+    priv var handle: u64;
+    priv var disposed: bool;
+
+    new() {
+        this.handle = __tcpCreate();
+        this.disposed = false;
+    }
+
+    finally {
+        if (!this.disposed) {
+            __tcpDispose(this.handle);
+        }
+    }
+
+    priv fn EnsureOpen() -> void {
+        if (this.disposed) { trap("TcpClient is disposed."); }
+    }
+
+    pub prop Connected: bool {
+        get {
+            if (this.disposed) { return false; }
+            return __tcpConnected(this.handle);
+        }
+    }
+
+    pub prop Available: i32 {
+        get {
+            if (this.disposed) { return 0i32; }
+            return __tcpAvailable(this.handle);
+        }
+    }
+
+    pub fn Connect(host: string, port: i32) -> bool {
+        this.EnsureOpen();
+        return __tcpConnect(this.handle, host, port);
+    }
+
+    pub fn Send(buffer: ReadOnlySpan<u8>) -> i32 {
+        this.EnsureOpen();
+        return __tcpSend(this.handle, buffer.DataPointer(), buffer.Length);
+    }
+
+    pub fn SendString(text: string) -> i32 {
+        this.EnsureOpen();
+        return __tcpSendString(this.handle, text);
+    }
+
+    pub fn Receive(buffer: Span<u8>) -> i32 {
+        this.EnsureOpen();
+        return __tcpReceive(this.handle, buffer.WritableDataPointer(), buffer.Length);
+    }
+
+    pub fn Close() -> void { this.Dispose(); }
+
+    pub fn Dispose() -> void {
+        if (this.disposed) { return; }
+        __tcpDispose(this.handle);
+        this.handle = 0u64;
+        this.disposed = true;
+    }
+}
+
+class UdpClient : IDisposable {
+    priv var handle: u64;
+    priv var disposed: bool;
+
+    new() {
+        this.handle = __udpCreate();
+        this.disposed = false;
+    }
+
+    finally {
+        if (!this.disposed) {
+            __udpDispose(this.handle);
+        }
+    }
+
+    priv fn EnsureOpen() -> void {
+        if (this.disposed) { trap("UdpClient is disposed."); }
+    }
+
+    pub prop Available: i32 {
+        get {
+            if (this.disposed) { return 0i32; }
+            return __udpAvailable(this.handle);
+        }
+    }
+
+    pub fn Connect(host: string, port: i32) -> bool {
+        this.EnsureOpen();
+        return __udpConnect(this.handle, host, port);
+    }
+
+    pub fn Send(buffer: ReadOnlySpan<u8>) -> i32 {
+        this.EnsureOpen();
+        return __udpSend(this.handle, buffer.DataPointer(), buffer.Length);
+    }
+
+    pub fn SendTo(buffer: ReadOnlySpan<u8>, host: string, port: i32) -> i32 {
+        this.EnsureOpen();
+        return __udpSendTo(this.handle, buffer.DataPointer(), buffer.Length, host, port);
+    }
+
+    pub fn Receive(buffer: Span<u8>) -> i32 {
+        this.EnsureOpen();
+        return __udpReceive(this.handle, buffer.WritableDataPointer(), buffer.Length);
+    }
+
+    pub fn Close() -> void { this.Dispose(); }
+
+    pub fn Dispose() -> void {
+        if (this.disposed) { return; }
+        __udpDispose(this.handle);
+        this.handle = 0u64;
+        this.disposed = true;
+    }
+}

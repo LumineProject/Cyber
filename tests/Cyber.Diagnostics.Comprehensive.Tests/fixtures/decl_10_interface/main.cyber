@@ -1,0 +1,2 @@
+interface Printable { fn print() -> void; }
+fn main() -> i32 { return 0; }

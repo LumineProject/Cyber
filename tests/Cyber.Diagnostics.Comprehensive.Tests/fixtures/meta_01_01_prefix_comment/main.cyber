@@ -1,0 +1,2 @@
+// diagnostic comment 1
+fn main() -> i32 { return (7 + 7) * 3; }

@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<TargetFramework>net10.0</TargetFramework>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		<LangVersion>14.0</LangVersion>
+		<RootNamespace>Lumine</RootNamespace>
+		<AssemblyName>Lumine.Runtime</AssemblyName>
+		<Description>Lumine virtual machine, assembly loader and runtime services.</Description>
+	</PropertyGroup>
+</Project>

@@ -1,0 +1,1 @@
+[Section(".rodata.test")] let Data:u32=42;

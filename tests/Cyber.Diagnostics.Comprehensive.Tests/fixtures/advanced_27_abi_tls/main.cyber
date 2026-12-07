@@ -1,0 +1,1 @@
+[ThreadLocal] var threadCounter: i32 = 1;

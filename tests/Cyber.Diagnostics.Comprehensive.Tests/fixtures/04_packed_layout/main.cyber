@@ -1,0 +1,8 @@
+[Layout(.C)] [Packed]
+struct Packet { var tag: u8; var count: u32; }
+const packetBytes: usize = sizeof(Packet);
+const packetAlign: usize = alignof(Packet);
+const countOffset: usize = offsetof(Packet, "count");
+const width: usize = sizeof<u16>();
+var packet: Packet;
+fn main() -> i32 { packet.count = 31u32; return packetBytes as i32 + packetAlign as i32 + countOffset as i32 + width as i32 + 6; }

@@ -1,0 +1,134 @@
+import "std/system";
+
+// Cyber Standard Library — generic algorithms v0.9.
+// Implemented entirely in Cyber over spans/arrays so projects can replace or omit it.
+struct Algorithm {
+    pub static fn IndexOf<T>(values: ReadOnlySpan<T>, value: T) -> isize {
+        var i: usize = 0usize;
+        while (i < values.Length) {
+            if (values[i] == value) { return i as isize; }
+            i += 1usize;
+        }
+        return -1isize;
+    }
+
+    pub static fn Contains<T>(values: ReadOnlySpan<T>, value: T) -> bool {
+        return Algorithm.IndexOf<T>(values, value) >= 0isize;
+    }
+
+    pub static fn Fill<T>(values: Span<T>, value: T) -> void { values.Fill(value); }
+    pub static fn Reverse<T>(values: Span<T>) -> void { values.Reverse(); }
+
+    pub static fn SequenceEqual<T>(left: ReadOnlySpan<T>, right: ReadOnlySpan<T>) -> bool {
+        return left.SequenceEqual(right);
+    }
+
+    pub static fn Copy<T>(source: ReadOnlySpan<T>, destination: Span<T>) -> void {
+        source.CopyTo(destination);
+    }
+
+    pub static fn Swap<T>(values: Span<T>, left: usize, right: usize) -> void {
+        if (left >= values.Length || right >= values.Length) { trap("Algorithm.Swap index is outside the valid range."); }
+        if (left == right) { return; }
+        var item = values[left];
+        values[left] = values[right];
+        values[right] = item;
+    }
+
+    pub static fn FindFirst<T>(values: ReadOnlySpan<T>, value: T) -> Option<usize> {
+        var index = Algorithm.IndexOf<T>(values, value);
+        if (index < 0isize) { return .None; }
+        return .Some(index as usize);
+    }
+
+
+    pub static fn LastIndexOf<T>(values: ReadOnlySpan<T>, value: T) -> isize {
+        var i = values.Length;
+        while (i > 0usize) {
+            i -= 1usize;
+            if (values[i] == value) { return i as isize; }
+        }
+        return -1isize;
+    }
+
+    pub static fn Count<T>(values: ReadOnlySpan<T>, value: T) -> usize {
+        var result: usize = 0usize;
+        var i: usize = 0usize;
+        while (i < values.Length) {
+            if (values[i] == value) { result += 1usize; }
+            i += 1usize;
+        }
+        return result;
+    }
+
+    pub static fn IsSorted<T>(values: ReadOnlySpan<T>) -> bool {
+        var i: usize = 1usize;
+        while (i < values.Length) {
+            if (values[i] < values[i - 1usize]) { return false; }
+            i += 1usize;
+        }
+        return true;
+    }
+
+    priv static fn SiftDown<T>(values: Span<T>, root: usize, count: usize) -> void {
+        var current = root;
+        while (true) {
+            var child = current * 2usize + 1usize;
+            if (child >= count) { return; }
+            var selected = child;
+            if (child + 1usize < count && values[child] < values[child + 1usize]) { selected = child + 1usize; }
+            if (!(values[current] < values[selected])) { return; }
+            Algorithm.Swap<T>(values, current, selected);
+            current = selected;
+        }
+    }
+
+    // In-place heapsort: O(n log n) worst-case, O(1) additional storage and no recursion.
+    pub static fn Sort<T>(values: Span<T>) -> void {
+        if (values.Length <= 1usize) { return; }
+        var start = values.Length / 2usize;
+        while (start > 0usize) {
+            start -= 1usize;
+            Algorithm.SiftDown<T>(values, start, values.Length);
+        }
+        var end = values.Length;
+        while (end > 1usize) {
+            end -= 1usize;
+            Algorithm.Swap<T>(values, 0usize, end);
+            Algorithm.SiftDown<T>(values, 0usize, end);
+        }
+    }
+
+    pub static fn BinarySearch<T>(values: ReadOnlySpan<T>, value: T) -> isize {
+        var low: usize = 0usize;
+        var high = values.Length;
+        while (low < high) {
+            var mid = low + ((high - low) / 2usize);
+            var current = values[mid];
+            if (current < value) { low = mid + 1usize; }
+            else if (value < current) { high = mid; }
+            else { return mid as isize; }
+        }
+        return -1isize;
+    }
+
+    pub static fn LowerBound<T>(values: ReadOnlySpan<T>, value: T) -> usize {
+        var low: usize = 0usize;
+        var high = values.Length;
+        while (low < high) {
+            var mid = low + ((high - low) / 2usize);
+            if (values[mid] < value) { low = mid + 1usize; } else { high = mid; }
+        }
+        return low;
+    }
+
+    pub static fn UpperBound<T>(values: ReadOnlySpan<T>, value: T) -> usize {
+        var low: usize = 0usize;
+        var high = values.Length;
+        while (low < high) {
+            var mid = low + ((high - low) / 2usize);
+            if (!(value < values[mid])) { low = mid + 1usize; } else { high = mid; }
+        }
+        return low;
+    }
+}

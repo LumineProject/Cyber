@@ -1,0 +1,168 @@
+import "std/system";
+
+// Cyber Standard Library — time primitives v0.11.
+// TimeSpan is deterministic pure data. UtcNow/Stopwatch cross the OS/VM boundary and are
+// capability-gated because wall/monotonic clocks are observable nondeterministic state.
+
+readonly struct TimeSpan : IComparable<TimeSpan>, IEquatable<TimeSpan> {
+    priv var ticks: i64;
+
+    new(ticks: i64) { this.ticks = ticks; }
+
+    pub static fn Zero() -> TimeSpan { return new TimeSpan(0i64); }
+    pub static fn FromTicks(value: i64) -> TimeSpan { return new TimeSpan(value); }
+    pub static fn FromMilliseconds(value: i64) -> TimeSpan {
+        if (value > 922337203685477i64 || value < -922337203685477i64) { trap("TimeSpan overflow."); }
+        return new TimeSpan(value * 10000i64);
+    }
+    pub static fn FromSeconds(value: i64) -> TimeSpan {
+        if (value > 922337203685i64 || value < -922337203685i64) { trap("TimeSpan overflow."); }
+        return new TimeSpan(value * 10000000i64);
+    }
+    pub static fn FromMinutes(value: i64) -> TimeSpan {
+        if (value > 15372286728i64 || value < -15372286728i64) { trap("TimeSpan overflow."); }
+        return new TimeSpan(value * 600000000i64);
+    }
+    pub static fn FromHours(value: i64) -> TimeSpan {
+        if (value > 256204778i64 || value < -256204778i64) { trap("TimeSpan overflow."); }
+        return new TimeSpan(value * 36000000000i64);
+    }
+    pub static fn FromDays(value: i64) -> TimeSpan {
+        if (value > 10675199i64 || value < -10675199i64) { trap("TimeSpan overflow."); }
+        return new TimeSpan(value * 864000000000i64);
+    }
+
+    pub prop Ticks: i64 => this.ticks;
+    pub prop TotalMilliseconds: f64 => (this.ticks as f64) / 10000.0f64;
+    pub prop TotalSeconds: f64 => (this.ticks as f64) / 10000000.0f64;
+    pub prop TotalMinutes: f64 => (this.ticks as f64) / 600000000.0f64;
+    pub prop TotalHours: f64 => (this.ticks as f64) / 36000000000.0f64;
+    pub prop TotalDays: f64 => (this.ticks as f64) / 864000000000.0f64;
+
+    pub fn Add(other: TimeSpan) -> TimeSpan {
+        var result=this.ticks+other.ticks;
+        if ((other.ticks>0i64&&result<this.ticks)||(other.ticks<0i64&&result>this.ticks)){trap("TimeSpan overflow.");}
+        return new TimeSpan(result);
+    }
+    pub fn Subtract(other: TimeSpan) -> TimeSpan {
+        if (other.ticks == (-9223372036854775807i64 - 1i64)) { trap("TimeSpan overflow."); }
+        return this.Add(new TimeSpan(0i64-other.ticks));
+    }
+    pub fn Negate() -> TimeSpan {
+        if (this.ticks == (-9223372036854775807i64 - 1i64)) { trap("TimeSpan overflow."); }
+        return new TimeSpan(0i64-this.ticks);
+    }
+    pub fn CompareTo(other: TimeSpan) -> i32 { return this.ticks<other.ticks?-1i32:(this.ticks>other.ticks?1i32:0i32); }
+    pub fn Equals(other: TimeSpan) -> bool { return this.ticks==other.ticks; }
+}
+
+when (target.runtime == .lumine) {
+    [RuntimeImport("cyber.time.wall.unix_ms")]
+    extern fn __timeUnixMilliseconds() -> i64;
+    [RuntimeImport("cyber.time.monotonic.ns")]
+    extern fn __timeMonotonicNanoseconds() -> u64;
+}
+
+when (target.runtime == .native && target.os == .windows) {
+    [Layout(.C)] struct __FileTime { var low:u32; var high:u32; }
+    [NativeImport("GetSystemTimeAsFileTime")]
+    extern fn __getSystemTimeAsFileTime(value: __FileTime*) -> void;
+    [NativeImport("QueryPerformanceCounter")]
+    extern fn __queryPerformanceCounter(value: i64*) -> i32;
+    [NativeImport("QueryPerformanceFrequency")]
+    extern fn __queryPerformanceFrequency(value: i64*) -> i32;
+
+    fn __timeUnixMilliseconds() -> i64 {
+        var ft=new __FileTime(); __getSystemTimeAsFileTime(&ft);
+        var ticks=((ft.high as u64)<<32u64)|(ft.low as u64);
+        if(ticks<116444736000000000u64){return 0i64;}
+        return ((ticks-116444736000000000u64)/10000u64) as i64;
+    }
+    fn __timeMonotonicNanoseconds() -> u64 {
+        var counter:i64=0i64; var frequency:i64=0i64;
+        if(__queryPerformanceCounter(&counter)==0i32||__queryPerformanceFrequency(&frequency)==0i32||frequency<=0i64||counter<0i64){trap("High-resolution clock is unavailable.");}
+        var c=counter as u64; var f=frequency as u64;
+        var seconds=c/f; var remainder=c%f;
+        if(seconds>18446744073u64){trap("Monotonic time overflow.");}
+        return seconds*1000000000u64 + (remainder*1000000000u64)/f;
+    }
+}
+
+when (target.runtime == .native && (target.os == .linux || target.os == .macos || target.os == .freebsd)) {
+    [Layout(.C)] struct __TimeVal { var seconds:isize; var microseconds:isize; }
+    [Layout(.C)] struct __TimeSpec { var seconds:isize; var nanoseconds:isize; }
+    [NativeImport("gettimeofday")]
+    extern fn __getTimeOfDay(value: __TimeVal*, zone: void*?) -> i32;
+    [NativeImport("clock_gettime")]
+    extern fn __clockGetTime(clockId:i32, value:__TimeSpec*) -> i32;
+
+    fn __timeUnixMilliseconds() -> i64 {
+        var tv=new __TimeVal(); if(__getTimeOfDay(&tv,null)!=0i32){trap("Wall clock is unavailable.");}
+        return (tv.seconds as i64)*1000i64 + (tv.microseconds as i64)/1000i64;
+    }
+
+    fn __timeMonotonicNanoseconds() -> u64 {
+        var clockId:i32=1i32;
+        when (target.os == .macos) { clockId=6i32; }
+        when (target.os == .freebsd) { clockId=4i32; }
+        var ts=new __TimeSpec(); if(__clockGetTime(clockId,&ts)!=0i32||ts.seconds<0isize||ts.nanoseconds<0isize){trap("Monotonic clock is unavailable.");}
+        var seconds=ts.seconds as u64; if(seconds>18446744073u64){trap("Monotonic time overflow.");}
+        return seconds*1000000000u64+(ts.nanoseconds as u64);
+    }
+}
+
+when (target.runtime == .native && target.os == .freestanding) {
+    fn __timeUnixMilliseconds() -> i64 { trap("Wall clock is unavailable on freestanding targets."); return 0i64; }
+    fn __timeMonotonicNanoseconds() -> u64 { trap("Monotonic clock is unavailable on freestanding targets."); return 0u64; }
+}
+
+readonly struct DateTime {
+    priv var unixMilliseconds:i64;
+    new(unixMilliseconds:i64){this.unixMilliseconds=unixMilliseconds;}
+    pub static fn UtcNow() -> DateTime { return new DateTime(__timeUnixMilliseconds()); }
+    pub static fn FromUnixTimeMilliseconds(value:i64)->DateTime{return new DateTime(value);}
+    pub static fn FromUnixTimeSeconds(value:i64)->DateTime {
+        if(value>9223372036854775i64||value< -9223372036854775i64){trap("DateTime overflow.");}
+        return new DateTime(value*1000i64);
+    }
+    pub prop UnixMilliseconds:i64=>this.unixMilliseconds;
+    pub prop UnixSeconds:i64=>this.unixMilliseconds/1000i64;
+    pub fn Add(value:TimeSpan)->DateTime {
+        var milliseconds=value.Ticks/10000i64; var next=this.unixMilliseconds+milliseconds;
+        if((milliseconds>0i64&&next<this.unixMilliseconds)||(milliseconds<0i64&&next>this.unixMilliseconds)){trap("DateTime overflow.");}
+        return new DateTime(next);
+    }
+    pub fn Subtract(other:DateTime)->TimeSpan {
+        var delta=this.unixMilliseconds-other.unixMilliseconds;
+        if ((other.unixMilliseconds<0i64&&delta<this.unixMilliseconds)||(other.unixMilliseconds>0i64&&delta>this.unixMilliseconds)){trap("DateTime subtraction overflow.");}
+        return TimeSpan.FromMilliseconds(delta);
+    }
+}
+
+struct Stopwatch {
+    priv var startedAt:u64;
+    priv var accumulated:u64;
+    priv var running:bool;
+
+    new(){this.startedAt=0u64;this.accumulated=0u64;this.running=false;}
+    pub static fn StartNew()->Stopwatch { var result=new Stopwatch(); result.Start(); return result; }
+    pub fn Start()->void { if(this.running){return;} this.startedAt=__timeMonotonicNanoseconds(); this.running=true; }
+    pub fn Stop()->void {
+        if(!this.running){return;}
+        var now=__timeMonotonicNanoseconds(); var elapsed=now-this.startedAt;
+        if (elapsed > (~0u64)-this.accumulated) { trap("Stopwatch elapsed time overflow."); }
+        this.accumulated+=elapsed; this.running=false;
+    }
+    pub fn Restart()->void { this.accumulated=0u64; this.startedAt=__timeMonotonicNanoseconds(); this.running=true; }
+    pub fn Reset()->void { this.accumulated=0u64; this.startedAt=0u64; this.running=false; }
+    pub prop IsRunning:bool=>this.running;
+    pub prop ElapsedNanoseconds:u64 {
+        get {
+            if(!this.running){return this.accumulated;}
+            var elapsed=__timeMonotonicNanoseconds()-this.startedAt;
+            if (elapsed > (~0u64)-this.accumulated) { trap("Stopwatch elapsed time overflow."); }
+            return this.accumulated+elapsed;
+        }
+    }
+    pub prop ElapsedMilliseconds:u64=>this.ElapsedNanoseconds/1000000u64;
+}

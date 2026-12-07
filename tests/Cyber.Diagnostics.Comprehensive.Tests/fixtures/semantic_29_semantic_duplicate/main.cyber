@@ -1,0 +1,4 @@
+var counter: i32 = 1;
+fn square(x: i32) -> i32 { return x*x; }
+fn fib(n: i32) -> i32 { if (n < 2) { return n; } return fib(n - 1) + fib(n - 2); }
+fn main() -> i32 { var a:i32 = 1; var a:i32 = 2; return a; }

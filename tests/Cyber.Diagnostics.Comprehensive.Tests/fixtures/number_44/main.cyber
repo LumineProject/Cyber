@@ -1,0 +1,1 @@
+fn main() -> i32 { let value = 3.14f64; return 0; }

@@ -1,0 +1,1 @@
+[Layout(.C)] [Align(0)] struct S { var x:u8; }

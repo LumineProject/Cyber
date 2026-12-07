@@ -1,0 +1,99 @@
+name: Cyber SDK Release
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Run on a release tag. Publish-draft attaches assets before publishing an immutable release.
+        type: choice
+        options: [build-only, attach, publish-draft]
+        default: build-only
+permissions:
+  contents: read
+concurrency:
+  group: cyber-release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    name: Build and verify ${{ matrix.rid }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            rid: win-x64
+          - os: ubuntu-24.04
+            rid: linux-x64
+          - os: ubuntu-24.04-arm
+            rid: linux-arm64
+          - os: macos-15-intel
+            rid: osx-x64
+          - os: macos-15
+            rid: osx-arm64
+    steps:
+      - name: Require a release tag
+        shell: bash
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+        run: test "$REF_TYPE" = tag
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build and smoke-test SDK
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_RID: ${{ matrix.rid }}
+        run: python scripts/release.py build --tag "$RELEASE_TAG" --rid "$RELEASE_RID"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdk-${{ matrix.rid }}
+          path: |
+            artifacts/release/*.zip
+            artifacts/release/*.sha256
+          if-no-files-found: error
+          retention-days: 14
+  publish:
+    name: Attach verified assets
+    needs: build
+    if: github.event_name == 'release' || inputs.mode != 'build-only'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sdk-*
+          path: release-assets
+          merge-multiple: true
+      - name: Attach assets (no overwrite)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_MODE: ${{ inputs.mode }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          args=(publish --tag "$RELEASE_TAG" --repository "$REPOSITORY" --directory release-assets)
+          if [ "$RELEASE_MODE" = publish-draft ]; then args+=(--draft); fi
+          python scripts/release.py "${args[@]}"

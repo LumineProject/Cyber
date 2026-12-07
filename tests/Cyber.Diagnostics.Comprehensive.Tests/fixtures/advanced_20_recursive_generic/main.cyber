@@ -1,0 +1,1 @@
+struct Tree<T> { var value:T; var children:Tree<T>*; }

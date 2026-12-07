@@ -1,0 +1,1 @@
+fn main() -> i32 { let value = inf; return 0; }

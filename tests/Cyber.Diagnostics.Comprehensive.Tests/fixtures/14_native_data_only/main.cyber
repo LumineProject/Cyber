@@ -1,0 +1,1 @@
+[Align(16)] var counter: u64 = 17u64;

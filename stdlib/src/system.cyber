@@ -1,0 +1,728 @@
+import "std/core";
+
+// Cyber Standard Library — System core v0.9
+//
+// IMPORTANT: Span/Memory are ordinary Cyber types. Cyber.Compiler only provides the
+// language primitives they are built from: generics, raw pointers, allocation,
+// pointer indexing and trap. Array<T>, Length and GetPtr() are source-owned std APIs;
+// no Span/Memory/Array method is lowered by name inside the compiler.
+
+interface IComparable<T> {
+	fn CompareTo(other: T) -> i32;
+}
+
+interface IEquatable<T> {
+	fn Equals(other: T) -> bool;
+}
+
+interface IConvertible {
+	fn ToString() -> string;
+}
+
+interface IFormattable {
+	fn ToString(format: string) -> string;
+}
+
+interface ISpanFormattable {
+	fn TryFormat(destination: Span<char>, out charsWritten: i32, format: ReadOnlySpan<char>) -> bool;
+}
+
+interface IUtf8SpanFormattable {
+	fn TryFormat(destination: Span<u8>, out bytesWritten: i32, format: ReadOnlySpan<char>) -> bool;
+}
+
+interface IDisposable {
+	fn Dispose() -> void;
+}
+
+interface IParsable<TSelf> {
+	static fn Parse(value: string) -> TSelf;
+	static fn TryParse(value: string, out result: TSelf) -> bool;
+}
+
+interface ISpanParsable<TSelf> {
+	static fn Parse(value: ReadOnlySpan<char>) -> TSelf;
+	static fn TryParse(value: ReadOnlySpan<char>, out result: TSelf) -> bool;
+}
+
+interface IUtf8SpanParsable<TSelf> {
+	static fn Parse(value: ReadOnlySpan<u8>) -> TSelf;
+	static fn TryParse(value: ReadOnlySpan<u8>, out result: TSelf) -> bool;
+}
+
+// A lightweight index/range pair usable by stdlib containers without compiler support.
+readonly struct Index {
+	priv var value: usize;
+	priv var fromEnd: bool;
+
+	new(value: usize) {
+		this.value = value;
+		this.fromEnd = false;
+	}
+
+	new(value: usize, fromEnd: bool) {
+		this.value = value;
+		this.fromEnd = fromEnd;
+	}
+
+	pub prop Value: usize => this.value;
+	pub prop IsFromEnd: bool => this.fromEnd;
+
+	pub fn GetOffset(length: usize) -> usize {
+		if (!this.fromEnd) {
+			if (this.value > length) {
+				trap("Index is outside the valid range.");
+			}
+			return this.value;
+		}
+		if (this.value > length) {
+			trap("Index from end is outside the valid range.");
+		}
+		return length - this.value;
+	}
+}
+
+readonly struct Range {
+	priv var start: Index;
+	priv var end: Index;
+
+	new(start: Index, end: Index) {
+		this.start = start;
+		this.end = end;
+	}
+
+	pub prop Start: Index => this.start;
+	pub prop End: Index => this.end;
+
+	pub fn GetOffsetAndLength(totalLength: usize) -> Pair<usize, usize> {
+		var startOffset = this.start.GetOffset(totalLength);
+		var endOffset = this.end.GetOffset(totalLength);
+		if (endOffset < startOffset) {
+			trap("Range end is before range start.");
+		}
+		return new Pair<usize, usize>(startOffset, endOffset - startOffset);
+	}
+}
+
+readonly struct Span<T> {
+	priv var data: T*;
+	priv var length: usize;
+
+	new(data: T*, length: usize) {
+		if (data == null && length != 0usize) {
+			trap("A nonempty span cannot reference null storage.");
+		}
+		this.data = data;
+		this.length = length;
+	}
+
+	new(array: T[]) {
+		this.data = array.GetPtr();
+		this.length = array.Length;
+	}
+
+	new(array: T[], start: usize, length: usize) {
+		var total = array.Length;
+		if (start > total || length > total - start) {
+			trap("Span array range is outside the valid range.");
+		}
+		var pointer = array.GetPtr();
+		if (length == 0usize) {
+			unsafe { this.data = 0usize as T*; }
+		} else {
+			unsafe { this.data = &pointer[start]; }
+		}
+		this.length = length;
+	}
+
+	pub static fn Empty() -> Span<T> {
+		var empty = new T[0usize];
+		return new Span<T>(empty);
+	}
+
+	pub prop Length: usize => this.length;
+	pub prop IsEmpty: bool => this.length == 0usize;
+
+	pub fn Get(index: usize) -> T {
+		return this[index];
+	}
+	pub fn TryGet(index: usize) -> Option<T> {
+		if (index >= this.length) {
+			return .None;
+		}
+		return .Some(this[index]);
+	}
+	pub fn First() -> T {
+		if (this.length == 0usize) {
+			trap("Span is empty.");
+		}
+		return this[0usize];
+	}
+	pub fn Last() -> T {
+		if (this.length == 0usize) {
+			trap("Span is empty.");
+		}
+		return this[this.length - 1usize];
+	}
+
+	pub oper [](index: usize) -> T& {
+		unsafe { // stdlib raw pointer operations
+
+		if (index >= this.length) {
+			trap("Span index is outside the valid range.");
+		}
+		unsafe { return &this.data[index]; }
+		} // end stdlib raw-pointer block
+	}
+
+	pub fn Slice(start: usize) -> Span<T> {
+		unsafe { // stdlib raw pointer operations
+
+		if (start > this.length) {
+			trap("Span slice start is outside the valid range.");
+		}
+		var remaining = this.length - start;
+		if (remaining == 0usize) {
+			unsafe { return new Span<T>(0usize as T*, 0usize); }
+		}
+		unsafe { return new Span<T>(&this.data[start], remaining); }
+		} // end stdlib raw-pointer block
+	}
+
+	pub fn Slice(start: usize, length: usize) -> Span<T> {
+		unsafe { // stdlib raw pointer operations
+
+		if (start > this.length || length > this.length - start) {
+			trap("Span slice is outside the valid range.");
+		}
+		if (length == 0usize) {
+			unsafe { return new Span<T>(0usize as T*, 0usize); }
+		}
+		unsafe { return new Span<T>(&this.data[start], length); }
+		} // end stdlib raw-pointer block
+	}
+
+	pub fn Slice(range: Range) -> Span<T> {
+		var bounds = range.GetOffsetAndLength(this.length);
+		return this.Slice(bounds.first, bounds.second);
+	}
+
+	pub fn AsSpan() -> Span<T> {
+		return this;
+	}
+
+	pub fn AsReadOnlySpan() -> ReadOnlySpan<T> {
+		return new ReadOnlySpan<T>(this.data, this.length);
+	}
+
+	pub fn Fill(value: T) -> void {
+		unsafe {
+			var i: usize = 0usize;
+			while (i < this.length) {
+				this.data[i] = value;
+				i += 1usize;
+			}
+		}
+	}
+
+	pub fn Reverse() -> void {
+		unsafe { // stdlib raw pointer operations
+
+		if (this.length <= 1usize) {
+			return;
+		}
+		unsafe {
+			var left: usize = 0usize;
+			var right = this.length - 1usize;
+			while (left < right) {
+				var temp = this.data[left];
+				this.data[left] = this.data[right];
+				this.data[right] = temp;
+				left += 1usize;
+				right -= 1usize;
+			}
+		}
+		} // end stdlib raw-pointer block
+	}
+
+	pub fn CopyTo(destination: Span<T>) -> void {
+		if (!this.TryCopyTo(destination)) {
+			trap("Destination span is too short.");
+		}
+	}
+
+	pub fn TryCopyTo(destination: Span<T>) -> bool {
+		unsafe { // stdlib raw pointer operations
+
+		if (destination.length < this.length) {
+			return false;
+		}
+		if (this.length == 0usize) {
+			return true;
+		}
+
+		unsafe {
+			var sourceAddress = this.data as usize;
+			var destinationAddress = destination.data as usize;
+			var byteLength = checked(this.length * sizeof(T));
+			if (destinationAddress > sourceAddress && destinationAddress - sourceAddress < byteLength) {
+				var i = this.length;
+				while (i > 0usize) {
+					i -= 1usize;
+					destination.data[i] = this.data[i];
+				}
+				return true;
+			}
+		}
+
+		unsafe {
+			var i: usize = 0usize;
+			while (i < this.length) {
+				destination.data[i] = this.data[i];
+				i += 1usize;
+			}
+		}
+		return true;
+		} // end stdlib raw-pointer block
+	}
+
+	pub fn SequenceEqual(other: ReadOnlySpan<T>) -> bool {
+		unsafe { // stdlib raw pointer operations
+
+		if (this.length != other.Length) {
+			return false;
+		}
+		unsafe {
+			var i: usize = 0usize;
+			while (i < this.length) {
+				if (this.data[i] != other[i]) {
+					return false;
+				}
+				i += 1usize;
+			}
+		}
+		return true;
+		} // end stdlib raw-pointer block
+	}
+
+	pub fn ToArray() -> T[] {
+		unsafe { // stdlib raw pointer operations
+
+		var result = new T[this.length];
+		unsafe {
+			var i: usize = 0usize;
+			while (i < this.length) {
+				result[i] = this.data[i];
+				i += 1usize;
+			}
+		}
+		return result;
+		} // end stdlib raw-pointer block
+	}
+
+	// Low-level bridge used by OS/interop libraries. This is implemented here rather
+	// than recognized by the compiler as a Span-specific operation.
+	pub fn DataPointer() -> T* {
+		return this.data;
+	}
+	pub fn WritableDataPointer() -> T* {
+		return this.data;
+	}
+}
+
+readonly struct ReadOnlySpan<T> {
+	priv var data: T*;
+	priv var length: usize;
+
+	new(data: T*, length: usize) {
+		if (data == null && length != 0usize) {
+			trap("A nonempty span cannot reference null storage.");
+		}
+		this.data = data;
+		this.length = length;
+	}
+
+	new(array: T[]) {
+		this.data = array.GetPtr();
+		this.length = array.Length;
+	}
+
+	new(array: T[], start: usize, length: usize) {
+		var total = array.Length;
+		if (start > total || length > total - start) {
+			trap("ReadOnlySpan array range is outside the valid range.");
+		}
+		var pointer = array.GetPtr();
+		if (length == 0usize) {
+			unsafe { this.data = 0usize as T*; }
+		} else {
+			unsafe { this.data = &pointer[start]; }
+		}
+		this.length = length;
+	}
+
+	pub static fn Empty() -> ReadOnlySpan<T> {
+		var empty = new T[0usize];
+		return new ReadOnlySpan<T>(empty);
+	}
+
+	pub prop Length: usize => this.length;
+	pub prop IsEmpty: bool => this.length == 0usize;
+
+	pub fn Get(index: usize) -> T {
+		return this[index];
+	}
+	pub fn TryGet(index: usize) -> Option<T> {
+		if (index >= this.length) {
+			return .None;
+		}
+		return .Some(this[index]);
+	}
+	pub fn First() -> T {
+		if (this.length == 0usize) {
+			trap("ReadOnlySpan is empty.");
+		}
+		return this[0usize];
+	}
+	pub fn Last() -> T {
+		if (this.length == 0usize) {
+			trap("ReadOnlySpan is empty.");
+		}
+		return this[this.length - 1usize];
+	}
+
+	pub oper [](index: usize) -> readonly T& {
+		unsafe { // stdlib raw pointer operations
+
+		if (index >= this.length) {
+			trap("ReadOnlySpan index is outside the valid range.");
+		}
+		unsafe { return &this.data[index]; }
+		} // end stdlib raw-pointer block
+	}
+
+	pub fn Slice(start: usize) -> ReadOnlySpan<T> {
+		unsafe { // stdlib raw pointer operations
+
+		if (start > this.length) {
+			trap("ReadOnlySpan slice start is outside the valid range.");
+		}
+		var remaining = this.length - start;
+		if (remaining == 0usize) {
+			unsafe { return new ReadOnlySpan<T>(0usize as T*, 0usize); }
+		}
+		unsafe { return new ReadOnlySpan<T>(&this.data[start], remaining); }
+		} // end stdlib raw-pointer block
+	}
+
+	pub fn Slice(start: usize, length: usize) -> ReadOnlySpan<T> {
+		unsafe { // stdlib raw pointer operations
+
+		if (start > this.length || length > this.length - start) {
+			trap("ReadOnlySpan slice is outside the valid range.");
+		}
+		if (length == 0usize) {
+			unsafe { return new ReadOnlySpan<T>(0usize as T*, 0usize); }
+		}
+		unsafe { return new ReadOnlySpan<T>(&this.data[start], length); }
+		} // end stdlib raw-pointer block
+	}
+
+	pub fn Slice(range: Range) -> ReadOnlySpan<T> {
+		var bounds = range.GetOffsetAndLength(this.length);
+		return this.Slice(bounds.first, bounds.second);
+	}
+
+	pub fn AsSpan() -> ReadOnlySpan<T> {
+		return this;
+	}
+
+	pub fn SequenceEqual(other: ReadOnlySpan<T>) -> bool {
+		unsafe { // stdlib raw pointer operations
+
+		if (this.length != other.length) {
+			return false;
+		}
+		unsafe {
+			var i: usize = 0usize;
+			while (i < this.length) {
+				if (this.data[i] != other.data[i]) {
+					return false;
+				}
+				i += 1usize;
+			}
+		}
+		return true;
+		} // end stdlib raw-pointer block
+	}
+
+	pub fn CopyTo(destination: Span<T>) -> void {
+		if (!this.TryCopyTo(destination)) {
+			trap("Destination span is too short.");
+		}
+	}
+
+	pub fn TryCopyTo(destination: Span<T>) -> bool {
+		unsafe { // stdlib raw pointer operations
+
+		if (destination.Length < this.length) {
+			return false;
+		}
+		if (this.length == 0usize) {
+			return true;
+		}
+		unsafe {
+			var sourceAddress = this.data as usize;
+			var destinationAddress = destination.DataPointer() as usize;
+			var byteLength = checked(this.length * sizeof(T));
+			if (destinationAddress > sourceAddress && destinationAddress - sourceAddress < byteLength) {
+				var index = this.length;
+				while (index > 0usize) {
+					index -= 1usize;
+					destination[index] = this.data[index];
+				}
+				return true;
+			}
+			var i: usize = 0usize;
+			while (i < this.length) {
+				destination[i] = this.data[i];
+				i += 1usize;
+			}
+		}
+		return true;
+		} // end stdlib raw-pointer block
+	}
+
+	pub fn ToArray() -> T[] {
+		unsafe { // stdlib raw pointer operations
+
+		var result = new T[this.length];
+		unsafe {
+			var i: usize = 0usize;
+			while (i < this.length) {
+				result[i] = this.data[i];
+				i += 1usize;
+			}
+		}
+		return result;
+		} // end stdlib raw-pointer block
+	}
+
+	pub fn DataPointer() -> T* {
+		return this.data;
+	}
+}
+
+// Memory<T> keeps the runtime array owner, so unlike a raw Span descriptor it is safe to
+// store in heap objects and return from functions without losing the allocation owner.
+readonly struct Memory<T> : IEquatable<Memory<T>> {
+	priv var owner: T[];
+	priv var start: usize;
+	priv var length: usize;
+
+	new(array: T[]) {
+		this.owner = array;
+		this.start = 0usize;
+		this.length = array.Length;
+	}
+
+	new(array: T[], start: usize, length: usize) {
+		var total = array.Length;
+		if (start > total || length > total - start) {
+			trap("Memory array range is outside the valid range.");
+		}
+		this.owner = array;
+		this.start = start;
+		this.length = length;
+	}
+
+	pub static fn Empty() -> Memory<T> {
+		return new Memory<T>(new T[0usize]);
+	}
+
+	pub prop Length: usize => this.length;
+	pub prop IsEmpty: bool => this.length == 0usize;
+
+	pub fn Span() -> Span<T> {
+		return new Span<T>(this.owner, this.start, this.length);
+	}
+
+	pub fn Slice(start: usize) -> Memory<T> {
+		if (start > this.length) {
+			trap("Memory slice start is outside the valid range.");
+		}
+		return new Memory<T>(this.owner, this.start + start, this.length - start);
+	}
+
+	pub fn Slice(start: usize, length: usize) -> Memory<T> {
+		if (start > this.length || length > this.length - start) {
+			trap("Memory slice is outside the valid range.");
+		}
+		return new Memory<T>(this.owner, this.start + start, length);
+	}
+
+	pub fn Slice(range: Range) -> Memory<T> {
+		var bounds = range.GetOffsetAndLength(this.length);
+		return this.Slice(bounds.first, bounds.second);
+	}
+
+	pub fn AsMemory() -> Memory<T> {
+		return this;
+	}
+
+	pub fn AsReadOnlyMemory() -> ReadOnlyMemory<T> {
+		return new ReadOnlyMemory<T>(this.owner, this.start, this.length);
+	}
+
+	pub fn ToArray() -> T[] {
+		return this.Span().ToArray();
+	}
+	pub fn DataPointer() -> T* {
+		return this.Span().DataPointer();
+	}
+	pub fn WritableDataPointer() -> T* {
+		return this.Span().WritableDataPointer();
+	}
+
+	pub fn Equals(other: Memory<T>) -> bool {
+		return this.owner == other.owner && this.start == other.start && this.length == other.length;
+	}
+}
+
+readonly struct ReadOnlyMemory<T> : IEquatable<ReadOnlyMemory<T>> {
+	priv var owner: T[];
+	priv var start: usize;
+	priv var length: usize;
+
+	new(array: T[]) {
+		this.owner = array;
+		this.start = 0usize;
+		this.length = array.Length;
+	}
+
+	new(array: T[], start: usize, length: usize) {
+		var total = array.Length;
+		if (start > total || length > total - start) {
+			trap("ReadOnlyMemory array range is outside the valid range.");
+		}
+		this.owner = array;
+		this.start = start;
+		this.length = length;
+	}
+
+	pub static fn Empty() -> ReadOnlyMemory<T> {
+		return new ReadOnlyMemory<T>(new T[0usize]);
+	}
+
+	pub prop Length: usize => this.length;
+	pub prop IsEmpty: bool => this.length == 0usize;
+
+	pub fn Span() -> ReadOnlySpan<T> {
+		return new ReadOnlySpan<T>(this.owner, this.start, this.length);
+	}
+
+	pub fn Slice(start: usize) -> ReadOnlyMemory<T> {
+		if (start > this.length) {
+			trap("ReadOnlyMemory slice start is outside the valid range.");
+		}
+		return new ReadOnlyMemory<T>(this.owner, this.start + start, this.length - start);
+	}
+
+	pub fn Slice(start: usize, length: usize) -> ReadOnlyMemory<T> {
+		if (start > this.length || length > this.length - start) {
+			trap("ReadOnlyMemory slice is outside the valid range.");
+		}
+		return new ReadOnlyMemory<T>(this.owner, this.start + start, length);
+	}
+
+	pub fn Slice(range: Range) -> ReadOnlyMemory<T> {
+		var bounds = range.GetOffsetAndLength(this.length);
+		return this.Slice(bounds.first, bounds.second);
+	}
+
+	pub fn AsMemory() -> ReadOnlyMemory<T> {
+		return this;
+	}
+
+	pub fn ToArray() -> T[] {
+		return this.Span().ToArray();
+	}
+	pub fn DataPointer() -> T* {
+		return this.Span().DataPointer();
+	}
+
+	pub fn Equals(other: ReadOnlyMemory<T>) -> bool {
+		return this.owner == other.owner && this.start == other.start && this.length == other.length;
+	}
+}
+
+// Static algorithms for T[] live separately from the generic Array<T> type.
+// The compiler currently treats imported declarations as sharing one type namespace.
+// Keeping the helper named Array would collide with std/core::Array<T> in all
+// standard-profile projects before their own source is compiled.
+struct ArrayOps {
+	pub static fn Length<T>(array: T[]) -> usize {
+		return array.Length;
+	}
+	pub static fn AsSpan<T>(array: T[]) -> Span<T> {
+		return new Span<T>(array);
+	}
+	pub static fn AsSpan<T>(array: T[], start: usize, length: usize) -> Span<T> {
+		return new Span<T>(array, start, length);
+	}
+	pub static fn AsReadOnlySpan<T>(array: T[]) -> ReadOnlySpan<T> {
+		return new ReadOnlySpan<T>(array);
+	}
+	pub static fn AsReadOnlySpan<T>(array: T[], start: usize, length: usize) -> ReadOnlySpan<T> {
+		return new ReadOnlySpan<T>(array, start, length);
+	}
+	pub static fn AsMemory<T>(array: T[]) -> Memory<T> {
+		return new Memory<T>(array);
+	}
+	pub static fn AsMemory<T>(array: T[], start: usize, length: usize) -> Memory<T> {
+		return new Memory<T>(array, start, length);
+	}
+	pub static fn AsReadOnlyMemory<T>(array: T[]) -> ReadOnlyMemory<T> {
+		return new ReadOnlyMemory<T>(array);
+	}
+	pub static fn AsReadOnlyMemory<T>(array: T[], start: usize, length: usize) -> ReadOnlyMemory<T> {
+		return new ReadOnlyMemory<T>(array, start, length);
+	}
+
+	pub static fn Fill<T>(array: T[], value: T) -> void {
+		var span = new Span<T>(array);
+		span.Fill(value);
+	}
+
+	pub static fn Copy<T>(source: T[], destination: T[]) -> void {
+		new ReadOnlySpan<T>(source).CopyTo(new Span<T>(destination));
+	}
+
+	pub static fn Copy<T>(source: T[], sourceIndex: usize, destination: T[], destinationIndex: usize,
+		length: usize) -> void {
+		var sourceSpan = new ReadOnlySpan<T>(source, sourceIndex, length);
+		var destinationSpan = new Span<T>(destination, destinationIndex, length);
+		sourceSpan.CopyTo(destinationSpan);
+	}
+
+	pub static fn IndexOf<T>(array: T[], value: T) -> isize {
+		var length = array.Length;
+		var i: usize = 0usize;
+		while (i < length) {
+			if (array[i] == value) {
+				return i as isize;
+			}
+			i += 1usize;
+		}
+		return -1isize;
+	}
+
+	pub static fn Contains<T>(array: T[], value: T) -> bool {
+		return ArrayOps.IndexOf<T>(array, value) >= 0isize;
+	}
+
+	pub static fn Reverse<T>(array: T[]) -> void {
+		var span = new Span<T>(array);
+		span.Reverse();
+	}
+}

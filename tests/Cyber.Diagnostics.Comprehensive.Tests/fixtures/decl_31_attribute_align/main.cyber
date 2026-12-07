@@ -1,0 +1,2 @@
+[Align(16)] var x: i64 = 3;
+fn main() -> i32 { return 0; }

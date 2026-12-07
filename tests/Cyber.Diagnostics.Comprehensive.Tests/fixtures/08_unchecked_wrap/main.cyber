@@ -1,0 +1,1 @@
+fn main() -> i32 { var x: i8 = 127; unchecked { x += 1; } return x as i32; }

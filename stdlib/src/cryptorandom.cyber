@@ -1,0 +1,142 @@
+import "std/system";
+
+// Cyber Standard Library — cryptographically secure random source v0.11.
+// This module crosses the OS/runtime boundary and therefore requires the sandbox
+// `entropy` capability. Do not substitute std/random.Random for keys, nonces or tokens.
+
+when (target.runtime == .lumine) {
+	[RuntimeImport("cyber.random.secure.fill")]
+	extern fn __secureRandomFill(data: u8*, length: usize) -> void;
+}
+
+when (target.runtime == .native && target.os == .windows) {
+	[NativeImport("rand_s")]
+	extern fn __secureRandS(value: u32*) -> i32;
+
+	fn __secureRandomFill(data: u8*, length: usize) -> void {
+		var i: usize = 0usize;
+		while (i < length) {
+			var word: u32 = 0u32;
+			if (__secureRandS(&word) != 0i32) {
+				trap("Operating-system secure random generation failed.");
+			}
+			var j: usize = 0usize;
+			while (j < 4usize && i < length) {
+				unsafe { data[i] = (word >> ((j as u32) * 8u32)) as u8; }
+				i += 1usize;
+				j += 1usize;
+			}
+		}
+	}
+}
+
+when (target.runtime == .native && (target.os == .linux || target.os == .freebsd)) {
+	[NativeImport("getrandom")]
+	extern fn __secureGetRandom(data: void*?, length: usize, flags: u32) -> isize;
+
+	fn __secureRandomFill(data: u8*, length: usize) -> void {
+		var offset: usize = 0usize;
+		while (offset < length) {
+			unsafe {
+				var wrote = __secureGetRandom(&data[offset] as void*, length - offset, 0u32);
+				if (wrote <= 0isize) {
+					trap("Operating-system secure random generation failed.");
+				}
+				offset += wrote as usize;
+			}
+		}
+	}
+}
+
+when (target.runtime == .native && target.os == .macos) {
+	[NativeImport("arc4random_buf")]
+	extern fn __secureArc4RandomBuffer(data: void*?, length: usize) -> void;
+
+	fn __secureRandomFill(data: u8*, length: usize) -> void {
+		if (length == 0usize) {
+			return;
+		}
+		__secureArc4RandomBuffer(data as void*, length);
+	}
+}
+
+when (target.runtime == .native && target.os == .freestanding) {
+	fn __secureRandomFill(data: u8*, length: usize) -> void {
+		trap("Secure random generation is unavailable on freestanding targets. Provide a custom std/random module backed by the platform RNG.");
+	}
+}
+
+struct RandomNumberGenerator {
+	pub static fn Fill(destination: Span<u8>) -> void {
+		if (destination.Length == 0usize) {
+			return;
+		}
+		__secureRandomFill(destination.WritableDataPointer(), destination.Length);
+	}
+
+	pub static fn GetBytes(length: usize) -> u8[] {
+		var result = new u8[length];
+		RandomNumberGenerator.Fill(new Span<u8>(result));
+		return result;
+	}
+
+	pub static fn GetUInt32() -> u32 {
+		var bytes = stackalloc<u8>(4usize);
+		__secureRandomFill(bytes, 4usize);
+		unsafe {
+			return (bytes[0usize] as u32)
+				| ((bytes[1usize] as u32) << 8u32)
+				| ((bytes[2usize] as u32) << 16u32)
+				| ((bytes[3usize] as u32) << 24u32);
+		}
+	}
+
+	pub static fn GetUInt64() -> u64 {
+		var bytes = stackalloc<u8>(8usize);
+		__secureRandomFill(bytes, 8usize);
+		unsafe {
+			return (bytes[0usize] as u64)
+				| ((bytes[1usize] as u64) << 8u64)
+				| ((bytes[2usize] as u64) << 16u64)
+				| ((bytes[3usize] as u64) << 24u64)
+				| ((bytes[4usize] as u64) << 32u64)
+				| ((bytes[5usize] as u64) << 40u64)
+				| ((bytes[6usize] as u64) << 48u64)
+				| ((bytes[7usize] as u64) << 56u64);
+		}
+	}
+
+	pub static fn GetInt32(maxExclusive: i32) -> i32 {
+		if (maxExclusive <= 0i32) {
+			trap("RandomNumberGenerator.GetInt32 maxExclusive must be positive.");
+		}
+		var bound = maxExclusive as u32;
+		var threshold = (0u32 - bound) % bound;
+		while (true) {
+			var value = RandomNumberGenerator.GetUInt32();
+			if (value >= threshold) {
+				return (value % bound) as i32;
+			}
+		}
+		return 0i32;
+	}
+
+	pub static fn GetInt32(minInclusive: i32, maxExclusive: i32) -> i32 {
+		if (maxExclusive <= minInclusive) {
+			trap("RandomNumberGenerator.GetInt32 requires maxExclusive > minInclusive.");
+		}
+		var width = (maxExclusive as i64) - (minInclusive as i64);
+		if (width <= 2147483647i64) {
+			return minInclusive + RandomNumberGenerator.GetInt32(width as i32);
+		}
+		var bound = width as u64;
+		var threshold = (0u64 - bound) % bound;
+		while (true) {
+			var value = RandomNumberGenerator.GetUInt64();
+			if (value >= threshold) {
+				return ((minInclusive as i64) + ((value % bound) as i64)) as i32;
+			}
+		}
+		return minInclusive;
+	}
+}

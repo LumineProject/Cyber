@@ -1,0 +1,1 @@
+fn f() -> Span<i32> { var a: i32[3] = [1,2,3]; return Span<i32>.from(a); }

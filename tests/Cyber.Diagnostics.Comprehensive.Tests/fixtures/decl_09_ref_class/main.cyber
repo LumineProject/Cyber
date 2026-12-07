@@ -1,0 +1,2 @@
+ref class Node { var next: Node?; }
+fn main() -> i32 { return 0; }

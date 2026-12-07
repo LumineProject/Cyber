@@ -1,0 +1,11 @@
+// Compiles to a freestanding native object, not a complete CyberOS kernel.
+// The caller provides a naturally-aligned MMIO register and a shared counter.
+pub export fn ReadAndAcknowledge(statusRegister: u32*, counter: u32*) -> u32 {
+	unsafe {
+		var status = Volatile.loadU32(statusRegister);
+		Volatile.storeU32(statusRegister, status);
+		Atomic.fetchAddU32(counter, 1u32, 3i32);
+		Atomic.fence(4i32);
+		return status;
+	}
+}

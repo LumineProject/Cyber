@@ -1,0 +1,665 @@
+import "std/system";
+import "std/bits";
+import "std/io";
+import "std/memory";
+
+// Cyber Standard Library — cryptography v0.11.
+// Portable source-owned implementations with standard algorithms and explicit span APIs.
+// High-level authenticated encryption is ChaCha20-Poly1305 (RFC 8439). Raw ChaCha20 is
+// exposed for protocol implementations, but applications should prefer the AEAD API.
+
+struct CryptographicOperations {
+    pub static fn FixedTimeEquals(left: ReadOnlySpan<u8>, right: ReadOnlySpan<u8>) -> bool {
+        if (left.Length != right.Length) { return false; }
+        var difference: u32 = 0u32;
+        var i: usize = 0usize;
+        while (i < left.Length) {
+            difference |= (left[i] ^ right[i]) as u32;
+            i += 1usize;
+        }
+        return difference == 0u32;
+    }
+
+    pub static fn ZeroMemory(destination: Span<u8>) -> void {
+        var i: usize = 0usize;
+        while (i < destination.Length) {
+            destination[i] = 0u8;
+            i += 1usize;
+        }
+    }
+}
+
+struct Sha256 {
+    priv static fn InitializeK(k: u32*) -> void {
+        unsafe {
+            k[0usize]=0x428A2F98u32; k[1usize]=0x71374491u32; k[2usize]=0xB5C0FBCFu32; k[3usize]=0xE9B5DBA5u32;
+            k[4usize]=0x3956C25Bu32; k[5usize]=0x59F111F1u32; k[6usize]=0x923F82A4u32; k[7usize]=0xAB1C5ED5u32;
+            k[8usize]=0xD807AA98u32; k[9usize]=0x12835B01u32; k[10usize]=0x243185BEu32; k[11usize]=0x550C7DC3u32;
+            k[12usize]=0x72BE5D74u32; k[13usize]=0x80DEB1FEu32; k[14usize]=0x9BDC06A7u32; k[15usize]=0xC19BF174u32;
+            k[16usize]=0xE49B69C1u32; k[17usize]=0xEFBE4786u32; k[18usize]=0x0FC19DC6u32; k[19usize]=0x240CA1CCu32;
+            k[20usize]=0x2DE92C6Fu32; k[21usize]=0x4A7484AAu32; k[22usize]=0x5CB0A9DCu32; k[23usize]=0x76F988DAu32;
+            k[24usize]=0x983E5152u32; k[25usize]=0xA831C66Du32; k[26usize]=0xB00327C8u32; k[27usize]=0xBF597FC7u32;
+            k[28usize]=0xC6E00BF3u32; k[29usize]=0xD5A79147u32; k[30usize]=0x06CA6351u32; k[31usize]=0x14292967u32;
+            k[32usize]=0x27B70A85u32; k[33usize]=0x2E1B2138u32; k[34usize]=0x4D2C6DFCu32; k[35usize]=0x53380D13u32;
+            k[36usize]=0x650A7354u32; k[37usize]=0x766A0ABBu32; k[38usize]=0x81C2C92Eu32; k[39usize]=0x92722C85u32;
+            k[40usize]=0xA2BFE8A1u32; k[41usize]=0xA81A664Bu32; k[42usize]=0xC24B8B70u32; k[43usize]=0xC76C51A3u32;
+            k[44usize]=0xD192E819u32; k[45usize]=0xD6990624u32; k[46usize]=0xF40E3585u32; k[47usize]=0x106AA070u32;
+            k[48usize]=0x19A4C116u32; k[49usize]=0x1E376C08u32; k[50usize]=0x2748774Cu32; k[51usize]=0x34B0BCB5u32;
+            k[52usize]=0x391C0CB3u32; k[53usize]=0x4ED8AA4Au32; k[54usize]=0x5B9CCA4Fu32; k[55usize]=0x682E6FF3u32;
+            k[56usize]=0x748F82EEu32; k[57usize]=0x78A5636Fu32; k[58usize]=0x84C87814u32; k[59usize]=0x8CC70208u32;
+            k[60usize]=0x90BEFFFAu32; k[61usize]=0xA4506CEBu32; k[62usize]=0xBEF9A3F7u32; k[63usize]=0xC67178F2u32;
+        }
+    }
+
+    priv static pure fn Ch(x: u32, y: u32, z: u32) -> u32 { return (x & y) ^ ((~x) & z); }
+    priv static pure fn Maj(x: u32, y: u32, z: u32) -> u32 { return (x & y) ^ (x & z) ^ (y & z); }
+    priv static pure fn Big0(x: u32) -> u32 { return BitOperations.RotateRight(x, 2u32) ^ BitOperations.RotateRight(x, 13u32) ^ BitOperations.RotateRight(x, 22u32); }
+    priv static pure fn Big1(x: u32) -> u32 { return BitOperations.RotateRight(x, 6u32) ^ BitOperations.RotateRight(x, 11u32) ^ BitOperations.RotateRight(x, 25u32); }
+    priv static pure fn Small0(x: u32) -> u32 { return BitOperations.RotateRight(x, 7u32) ^ BitOperations.RotateRight(x, 18u32) ^ (x >> 3u32); }
+    priv static pure fn Small1(x: u32) -> u32 { return BitOperations.RotateRight(x, 17u32) ^ BitOperations.RotateRight(x, 19u32) ^ (x >> 10u32); }
+
+    priv static fn WriteBigEndian(destination: Span<u8>, offset: usize, value: u32) -> void {
+        destination[offset] = (value >> 24u32) as u8;
+        destination[offset + 1usize] = (value >> 16u32) as u8;
+        destination[offset + 2usize] = (value >> 8u32) as u8;
+        destination[offset + 3usize] = value as u8;
+    }
+
+    pub static fn HashData(data: ReadOnlySpan<u8>) -> u8[] {
+        var output = new u8[32usize];
+        Sha256.HashData(data, new Span<u8>(output));
+        return output;
+    }
+
+    pub static fn HashData(data: ReadOnlySpan<u8>, destination: Span<u8>) -> void {
+        if (destination.Length < 32usize) { trap("SHA-256 destination must contain at least 32 bytes."); }
+        if ((data.Length as u64) > 2305843009213693951u64) { trap("SHA-256 input is too large."); }
+        var withTrailer = data.Length + 9usize;
+        if (withTrailer < data.Length) { trap("SHA-256 input length overflow."); }
+        var paddedLength = (withTrailer + 63usize) & ~63usize;
+        if (paddedLength < withTrailer) { trap("SHA-256 padded length overflow."); }
+        var message = new u8[paddedLength];
+        var i: usize = 0usize;
+        while (i < data.Length) { message[i] = data[i]; i += 1usize; }
+        message[data.Length] = 0x80u8;
+        var bitLength = (data.Length as u64) * 8u64;
+        var tail = paddedLength - 8usize;
+        var b: usize = 0usize;
+        while (b < 8usize) {
+            message[tail + b] = (bitLength >> (((7usize - b) as u64) * 8u64)) as u8;
+            b += 1usize;
+        }
+
+        var h0: u32 = 0x6A09E667u32;
+        var h1: u32 = 0xBB67AE85u32;
+        var h2: u32 = 0x3C6EF372u32;
+        var h3: u32 = 0xA54FF53Au32;
+        var h4: u32 = 0x510E527Fu32;
+        var h5: u32 = 0x9B05688Cu32;
+        var h6: u32 = 0x1F83D9ABu32;
+        var h7: u32 = 0x5BE0CD19u32;
+        var k = stackalloc<u32>(64usize);
+        Sha256.InitializeK(k);
+        var w = stackalloc<u32>(64usize);
+
+        var block: usize = 0usize;
+        while (block < paddedLength) {
+            unsafe {
+                var t: usize = 0usize;
+                while (t < 16usize) {
+                    var at = block + t * 4usize;
+                    w[t] = ((message[at] as u32) << 24u32)
+                        | ((message[at + 1usize] as u32) << 16u32)
+                        | ((message[at + 2usize] as u32) << 8u32)
+                        | (message[at + 3usize] as u32);
+                    t += 1usize;
+                }
+                while (t < 64usize) {
+                    w[t] = Sha256.Small1(w[t - 2usize]) + w[t - 7usize] + Sha256.Small0(w[t - 15usize]) + w[t - 16usize];
+                    t += 1usize;
+                }
+
+                var a = h0; var c1 = h1; var c2 = h2; var c3 = h3;
+                var c4 = h4; var c5 = h5; var c6 = h6; var c7 = h7;
+                t = 0usize;
+                while (t < 64usize) {
+                    var temp1 = c7 + Sha256.Big1(c4) + Sha256.Ch(c4, c5, c6) + k[t] + w[t];
+                    var temp2 = Sha256.Big0(a) + Sha256.Maj(a, c1, c2);
+                    c7 = c6; c6 = c5; c5 = c4; c4 = c3 + temp1;
+                    c3 = c2; c2 = c1; c1 = a; a = temp1 + temp2;
+                    t += 1usize;
+                }
+                h0 += a; h1 += c1; h2 += c2; h3 += c3;
+                h4 += c4; h5 += c5; h6 += c6; h7 += c7;
+            }
+            block += 64usize;
+        }
+
+        Sha256.WriteBigEndian(destination, 0usize, h0); Sha256.WriteBigEndian(destination, 4usize, h1);
+        Sha256.WriteBigEndian(destination, 8usize, h2); Sha256.WriteBigEndian(destination, 12usize, h3);
+        Sha256.WriteBigEndian(destination, 16usize, h4); Sha256.WriteBigEndian(destination, 20usize, h5);
+        Sha256.WriteBigEndian(destination, 24usize, h6); Sha256.WriteBigEndian(destination, 28usize, h7);
+        CryptographicOperations.ZeroMemory(new Span<u8>(message));
+    }
+}
+
+struct HmacSha256 {
+    pub static fn HashData(key: ReadOnlySpan<u8>, data: ReadOnlySpan<u8>) -> u8[] {
+        var result = new u8[32usize];
+        HmacSha256.HashData(key, data, new Span<u8>(result));
+        return result;
+    }
+
+    pub static fn HashData(key: ReadOnlySpan<u8>, data: ReadOnlySpan<u8>, destination: Span<u8>) -> void {
+        if (destination.Length < 32usize) { trap("HMAC-SHA256 destination must contain at least 32 bytes."); }
+        var keyBlock = new u8[64usize];
+        if (key.Length > 64usize) {
+            var hashed = Sha256.HashData(key);
+            var i: usize = 0usize;
+            while (i < 32usize) { keyBlock[i] = hashed[i]; i += 1usize; }
+            CryptographicOperations.ZeroMemory(new Span<u8>(hashed));
+        } else {
+            var i: usize = 0usize;
+            while (i < key.Length) { keyBlock[i] = key[i]; i += 1usize; }
+        }
+
+        if (data.Length > (~0usize) - 64usize) { trap("HMAC-SHA256 input length overflow."); }
+        var inner = new u8[64usize + data.Length];
+        var outer = new u8[96usize];
+        var i: usize = 0usize;
+        while (i < 64usize) {
+            inner[i] = keyBlock[i] ^ 0x36u8;
+            outer[i] = keyBlock[i] ^ 0x5Cu8;
+            i += 1usize;
+        }
+        i = 0usize;
+        while (i < data.Length) { inner[64usize + i] = data[i]; i += 1usize; }
+        var innerHash = Sha256.HashData(new ReadOnlySpan<u8>(inner));
+        i = 0usize;
+        while (i < 32usize) { outer[64usize + i] = innerHash[i]; i += 1usize; }
+        Sha256.HashData(new ReadOnlySpan<u8>(outer), destination);
+        CryptographicOperations.ZeroMemory(new Span<u8>(keyBlock));
+        CryptographicOperations.ZeroMemory(new Span<u8>(inner));
+        CryptographicOperations.ZeroMemory(new Span<u8>(outer));
+        CryptographicOperations.ZeroMemory(new Span<u8>(innerHash));
+    }
+}
+
+
+// RFC 5869 HKDF using HMAC-SHA256. Extract and Expand are exposed separately for
+// protocol implementations; DeriveKey is the preferred one-shot API.
+struct HkdfSha256 {
+    pub static fn Extract(salt: ReadOnlySpan<u8>, inputKeyMaterial: ReadOnlySpan<u8>) -> u8[] {
+        return HmacSha256.HashData(salt, inputKeyMaterial);
+    }
+
+    pub static fn Expand(pseudorandomKey: ReadOnlySpan<u8>, info: ReadOnlySpan<u8>, outputLength: usize) -> u8[] {
+        if (outputLength > 8160usize) { trap("HKDF-SHA256 output cannot exceed 8160 bytes."); }
+        var output = new u8[outputLength];
+        if (outputLength == 0usize) { return output; }
+        if (info.Length > (~0usize) - 33usize) { trap("HKDF-SHA256 info length overflow."); }
+
+        var previous = new u8[32usize];
+        var previousLength: usize = 0usize;
+        var offset: usize = 0usize;
+        var counter: u8 = 1u8;
+        while (offset < outputLength) {
+            var inputLength = previousLength + info.Length + 1usize;
+            var input = new u8[inputLength];
+            var i: usize = 0usize;
+            while (i < previousLength) { input[i] = previous[i]; i += 1usize; }
+            i = 0usize;
+            while (i < info.Length) { input[previousLength + i] = info[i]; i += 1usize; }
+            input[inputLength - 1usize] = counter;
+
+            var block = HmacSha256.HashData(pseudorandomKey, new ReadOnlySpan<u8>(input));
+            i = 0usize;
+            while (i < 32usize) { previous[i] = block[i]; i += 1usize; }
+            previousLength = 32usize;
+
+            var take = outputLength - offset;
+            if (take > 32usize) { take = 32usize; }
+            i = 0usize;
+            while (i < take) { output[offset + i] = block[i]; i += 1usize; }
+            offset += take;
+            CryptographicOperations.ZeroMemory(new Span<u8>(block));
+            CryptographicOperations.ZeroMemory(new Span<u8>(input));
+            if (offset < outputLength) {
+                if (counter == 255u8) { trap("HKDF-SHA256 block counter overflow."); }
+                counter += 1u8;
+            }
+        }
+        CryptographicOperations.ZeroMemory(new Span<u8>(previous));
+        return output;
+    }
+
+    pub static fn DeriveKey(inputKeyMaterial: ReadOnlySpan<u8>, salt: ReadOnlySpan<u8>, info: ReadOnlySpan<u8>, outputLength: usize) -> u8[] {
+        var pseudorandomKey = HkdfSha256.Extract(salt, inputKeyMaterial);
+        var output = HkdfSha256.Expand(new ReadOnlySpan<u8>(pseudorandomKey), info, outputLength);
+        CryptographicOperations.ZeroMemory(new Span<u8>(pseudorandomKey));
+        return output;
+    }
+}
+
+struct Pbkdf2Sha256 {
+    pub static fn DeriveKey(password: ReadOnlySpan<u8>, salt: ReadOnlySpan<u8>, iterations: u32, outputLength: usize) -> u8[] {
+        if (iterations == 0u32) { trap("PBKDF2 iteration count must be positive."); }
+        if ((outputLength as u64) > (0xFFFFFFFFu64 * 32u64)) { trap("PBKDF2 output is too large."); }
+        var output = new u8[outputLength];
+        if (outputLength == 0usize) { return output; }
+        if (salt.Length > (~0usize) - 4usize) { trap("PBKDF2 salt length overflow."); }
+        var input = new u8[salt.Length + 4usize];
+        var si: usize = 0usize;
+        while (si < salt.Length) { input[si] = salt[si]; si += 1usize; }
+
+        var blockIndex: u32 = 1u32;
+        var offset: usize = 0usize;
+        while (offset < outputLength) {
+            input[salt.Length] = (blockIndex >> 24u32) as u8;
+            input[salt.Length + 1usize] = (blockIndex >> 16u32) as u8;
+            input[salt.Length + 2usize] = (blockIndex >> 8u32) as u8;
+            input[salt.Length + 3usize] = blockIndex as u8;
+            var u = HmacSha256.HashData(password, new ReadOnlySpan<u8>(input));
+            var t = new u8[32usize];
+            var j: usize = 0usize;
+            while (j < 32usize) { t[j] = u[j]; j += 1usize; }
+            var round: u32 = 1u32;
+            while (round < iterations) {
+                var next = HmacSha256.HashData(password, new ReadOnlySpan<u8>(u));
+                CryptographicOperations.ZeroMemory(new Span<u8>(u));
+                u = next;
+                j = 0usize;
+                while (j < 32usize) { t[j] ^= u[j]; j += 1usize; }
+                round += 1u32;
+            }
+            var take = outputLength - offset;
+            if (take > 32usize) { take = 32usize; }
+            j = 0usize;
+            while (j < take) { output[offset + j] = t[j]; j += 1usize; }
+            CryptographicOperations.ZeroMemory(new Span<u8>(u));
+            CryptographicOperations.ZeroMemory(new Span<u8>(t));
+            offset += take;
+            if (offset < outputLength) {
+                if (blockIndex == 0xFFFFFFFFu32) { trap("PBKDF2 block index overflow."); }
+                blockIndex += 1u32;
+            }
+        }
+        CryptographicOperations.ZeroMemory(new Span<u8>(input));
+        return output;
+    }
+}
+
+struct ChaCha20 {
+    priv static pure fn Load32(data: ReadOnlySpan<u8>, offset: usize) -> u32 {
+        return (data[offset] as u32)
+            | ((data[offset + 1usize] as u32) << 8u32)
+            | ((data[offset + 2usize] as u32) << 16u32)
+            | ((data[offset + 3usize] as u32) << 24u32);
+    }
+
+    priv static fn Store32(destination: Span<u8>, offset: usize, value: u32) -> void {
+        destination[offset] = value as u8;
+        destination[offset + 1usize] = (value >> 8u32) as u8;
+        destination[offset + 2usize] = (value >> 16u32) as u8;
+        destination[offset + 3usize] = (value >> 24u32) as u8;
+    }
+
+    priv static fn QuarterRound(state: u32*, a: usize, b: usize, c: usize, d: usize) -> void {
+        unsafe {
+            state[a] += state[b]; state[d] ^= state[a]; state[d] = BitOperations.RotateLeft(state[d], 16u32);
+            state[c] += state[d]; state[b] ^= state[c]; state[b] = BitOperations.RotateLeft(state[b], 12u32);
+            state[a] += state[b]; state[d] ^= state[a]; state[d] = BitOperations.RotateLeft(state[d], 8u32);
+            state[c] += state[d]; state[b] ^= state[c]; state[b] = BitOperations.RotateLeft(state[b], 7u32);
+        }
+    }
+
+    pub static fn Block(key: ReadOnlySpan<u8>, nonce: ReadOnlySpan<u8>, counter: u32, destination: Span<u8>) -> void {
+        if (key.Length != 32usize) { trap("ChaCha20 key must be exactly 32 bytes."); }
+        if (nonce.Length != 12usize) { trap("ChaCha20 nonce must be exactly 12 bytes."); }
+        if (destination.Length < 64usize) { trap("ChaCha20 block destination must contain at least 64 bytes."); }
+        var initial = stackalloc<u32>(16usize);
+        var working = stackalloc<u32>(16usize);
+        unsafe {
+            initial[0usize]=0x61707865u32; initial[1usize]=0x3320646Eu32; initial[2usize]=0x79622D32u32; initial[3usize]=0x6B206574u32;
+            var i: usize = 0usize;
+            while (i < 8usize) { initial[4usize + i] = ChaCha20.Load32(key, i * 4usize); i += 1usize; }
+            initial[12usize] = counter;
+            initial[13usize] = ChaCha20.Load32(nonce, 0usize);
+            initial[14usize] = ChaCha20.Load32(nonce, 4usize);
+            initial[15usize] = ChaCha20.Load32(nonce, 8usize);
+            i = 0usize;
+            while (i < 16usize) { working[i] = initial[i]; i += 1usize; }
+            var round: i32 = 0i32;
+            while (round < 10i32) {
+                ChaCha20.QuarterRound(working,0usize,4usize,8usize,12usize); ChaCha20.QuarterRound(working,1usize,5usize,9usize,13usize);
+                ChaCha20.QuarterRound(working,2usize,6usize,10usize,14usize); ChaCha20.QuarterRound(working,3usize,7usize,11usize,15usize);
+                ChaCha20.QuarterRound(working,0usize,5usize,10usize,15usize); ChaCha20.QuarterRound(working,1usize,6usize,11usize,12usize);
+                ChaCha20.QuarterRound(working,2usize,7usize,8usize,13usize); ChaCha20.QuarterRound(working,3usize,4usize,9usize,14usize);
+                round += 1i32;
+            }
+            i = 0usize;
+            while (i < 16usize) {
+                ChaCha20.Store32(destination, i * 4usize, working[i] + initial[i]);
+                i += 1usize;
+            }
+        }
+    }
+
+    pub static fn XorKeyStream(key: ReadOnlySpan<u8>, nonce: ReadOnlySpan<u8>, counter: u32, source: ReadOnlySpan<u8>, destination: Span<u8>) -> void {
+        if (destination.Length < source.Length) { trap("ChaCha20 destination is too short."); }
+        if (source.Length > (~0usize) - 63usize) { trap("ChaCha20 input length overflow."); }
+        var blocks = (source.Length + 63usize) / 64usize;
+        if ((blocks as u64) > (0x100000000u64 - (counter as u64))) { trap("ChaCha20 counter would overflow."); }
+        var blockBytes = new u8[64usize];
+        var offset: usize = 0usize;
+        var current = counter;
+        while (offset < source.Length) {
+            ChaCha20.Block(key, nonce, current, new Span<u8>(blockBytes));
+            var count = source.Length - offset;
+            if (count > 64usize) { count = 64usize; }
+            var i: usize = 0usize;
+            while (i < count) { destination[offset + i] = source[offset + i] ^ blockBytes[i]; i += 1usize; }
+            offset += count;
+            current += 1u32;
+        }
+        CryptographicOperations.ZeroMemory(new Span<u8>(blockBytes));
+    }
+}
+
+struct Poly1305 {
+    priv static pure fn Load32(data: ReadOnlySpan<u8>, offset: usize) -> u32 {
+        return (data[offset] as u32) | ((data[offset+1usize] as u32)<<8u32) | ((data[offset+2usize] as u32)<<16u32) | ((data[offset+3usize] as u32)<<24u32);
+    }
+    priv static fn Store32(destination: Span<u8>, offset: usize, value: u32) -> void {
+        destination[offset]=value as u8; destination[offset+1usize]=(value>>8u32) as u8;
+        destination[offset+2usize]=(value>>16u32) as u8; destination[offset+3usize]=(value>>24u32) as u8;
+    }
+
+    pub static fn ComputeTag(key: ReadOnlySpan<u8>, message: ReadOnlySpan<u8>, destination: Span<u8>) -> void {
+        if (key.Length != 32usize) { trap("Poly1305 key must be exactly 32 bytes."); }
+        if (destination.Length < 16usize) { trap("Poly1305 destination must contain at least 16 bytes."); }
+        var r0 = (Poly1305.Load32(key,0usize) as u64) & 0x3FFFFFFu64;
+        var r1 = ((Poly1305.Load32(key,3usize) as u64) >> 2u64) & 0x3FFFF03u64;
+        var r2 = ((Poly1305.Load32(key,6usize) as u64) >> 4u64) & 0x3FFC0FFu64;
+        var r3 = ((Poly1305.Load32(key,9usize) as u64) >> 6u64) & 0x3F03FFFu64;
+        var r4 = ((Poly1305.Load32(key,12usize) as u64) >> 8u64) & 0x00FFFFFu64;
+        var s1=r1*5u64; var s2=r2*5u64; var s3=r3*5u64; var s4=r4*5u64;
+        var h0: u64=0u64; var h1: u64=0u64; var h2: u64=0u64; var h3: u64=0u64; var h4: u64=0u64;
+        var offset: usize=0usize;
+        var partial = new u8[16usize];
+        while (offset < message.Length) {
+            var remaining=message.Length-offset;
+            var full=remaining>=16usize;
+            var block=full ? message.Slice(offset,16usize) : new ReadOnlySpan<u8>(partial);
+            if (!full) {
+                var q: usize=0usize; while(q<16usize){partial[q]=0u8;q+=1usize;}
+                q=0usize; while(q<remaining){partial[q]=message[offset+q];q+=1usize;} partial[remaining]=1u8;
+            }
+            var t0=Poly1305.Load32(block,0usize) as u64; var t1=Poly1305.Load32(block,4usize) as u64;
+            var t2=Poly1305.Load32(block,8usize) as u64; var t3=Poly1305.Load32(block,12usize) as u64;
+            h0 += t0 & 0x3FFFFFFu64;
+            h1 += ((t0 >> 26u64) | (t1 << 6u64)) & 0x3FFFFFFu64;
+            h2 += ((t1 >> 20u64) | (t2 << 12u64)) & 0x3FFFFFFu64;
+            h3 += ((t2 >> 14u64) | (t3 << 18u64)) & 0x3FFFFFFu64;
+            h4 += (t3 >> 8u64) | (full ? (1u64 << 24u64) : 0u64);
+            var d0=h0*r0+h1*s4+h2*s3+h3*s2+h4*s1;
+            var d1=h0*r1+h1*r0+h2*s4+h3*s3+h4*s2;
+            var d2=h0*r2+h1*r1+h2*r0+h3*s4+h4*s3;
+            var d3=h0*r3+h1*r2+h2*r1+h3*r0+h4*s4;
+            var d4=h0*r4+h1*r3+h2*r2+h3*r1+h4*r0;
+            var c=d0>>26u64; h0=d0&0x3FFFFFFu64; d1+=c;
+            c=d1>>26u64; h1=d1&0x3FFFFFFu64; d2+=c;
+            c=d2>>26u64; h2=d2&0x3FFFFFFu64; d3+=c;
+            c=d3>>26u64; h3=d3&0x3FFFFFFu64; d4+=c;
+            c=d4>>26u64; h4=d4&0x3FFFFFFu64; h0+=c*5u64;
+            c=h0>>26u64; h0&=0x3FFFFFFu64; h1+=c;
+            offset += full ? 16usize : remaining;
+        }
+        var c=h1>>26u64; h1&=0x3FFFFFFu64; h2+=c; c=h2>>26u64; h2&=0x3FFFFFFu64; h3+=c;
+        c=h3>>26u64; h3&=0x3FFFFFFu64; h4+=c; c=h4>>26u64; h4&=0x3FFFFFFu64; h0+=c*5u64;
+        c=h0>>26u64; h0&=0x3FFFFFFu64; h1+=c;
+        var g0=h0+5u64; c=g0>>26u64; g0&=0x3FFFFFFu64;
+        var g1=h1+c; c=g1>>26u64; g1&=0x3FFFFFFu64;
+        var g2=h2+c; c=g2>>26u64; g2&=0x3FFFFFFu64;
+        var g3=h3+c; c=g3>>26u64; g3&=0x3FFFFFFu64;
+        var g4=h4+c-(1u64<<26u64);
+        var mask=(g4>>63u64)-1u64; g0&=mask;g1&=mask;g2&=mask;g3&=mask;g4&=mask; mask=~mask;
+        h0=(h0&mask)|g0; h1=(h1&mask)|g1; h2=(h2&mask)|g2; h3=(h3&mask)|g3; h4=(h4&mask)|g4;
+        // Repack the 26-bit accumulator limbs into four 32-bit words before adding
+        // the Poly1305 pad. Masking here is essential: carry must come only from each
+        // 32-bit word plus the corresponding pad word.
+        var f0=((h0|(h1<<26u64))&0xFFFFFFFFu64)+(Poly1305.Load32(key,16usize) as u64);
+        var f1=(((h1>>6u64)|(h2<<20u64))&0xFFFFFFFFu64)+(Poly1305.Load32(key,20usize) as u64)+(f0>>32u64);
+        var f2=(((h2>>12u64)|(h3<<14u64))&0xFFFFFFFFu64)+(Poly1305.Load32(key,24usize) as u64)+(f1>>32u64);
+        var f3=(((h3>>18u64)|(h4<<8u64))&0xFFFFFFFFu64)+(Poly1305.Load32(key,28usize) as u64)+(f2>>32u64);
+        Poly1305.Store32(destination,0usize,f0 as u32); Poly1305.Store32(destination,4usize,f1 as u32);
+        Poly1305.Store32(destination,8usize,f2 as u32); Poly1305.Store32(destination,12usize,f3 as u32);
+        CryptographicOperations.ZeroMemory(new Span<u8>(partial));
+    }
+}
+
+struct ChaCha20Poly1305 {
+    pub static fn Encrypt(key: ReadOnlySpan<u8>, nonce: ReadOnlySpan<u8>, plaintext: ReadOnlySpan<u8>, associatedData: ReadOnlySpan<u8>, ciphertext: Span<u8>, tag: Span<u8>) -> void {
+        if (key.Length != 32usize || nonce.Length != 12usize) { trap("ChaCha20-Poly1305 requires a 32-byte key and 12-byte nonce."); }
+        if (ciphertext.Length < plaintext.Length) { trap("ChaCha20-Poly1305 ciphertext destination is too short."); }
+        if (tag.Length < 16usize) { trap("ChaCha20-Poly1305 tag destination must contain at least 16 bytes."); }
+        var firstBlock=new u8[64usize]; ChaCha20.Block(key,nonce,0u32,new Span<u8>(firstBlock));
+        var polyKey=new ReadOnlySpan<u8>(firstBlock,0usize,32usize);
+        ChaCha20.XorKeyStream(key,nonce,1u32,plaintext,ciphertext);
+        var aadPad=(16usize-(associatedData.Length&15usize))&15usize; var ctPad=(16usize-(plaintext.Length&15usize))&15usize;
+        if (associatedData.Length > (~0usize)-aadPad || plaintext.Length > (~0usize)-ctPad) { trap("AEAD input length overflow."); }
+        var total=associatedData.Length+aadPad;
+        var cipherPadded=plaintext.Length+ctPad;
+        if (total > (~0usize)-cipherPadded) { trap("AEAD input length overflow."); }
+        total += cipherPadded;
+        if (total > (~0usize)-16usize) { trap("AEAD input length overflow."); }
+        total += 16usize; var mac=new u8[total]; var p:usize=0usize; var i:usize=0usize;
+        while(i<associatedData.Length){mac[p+i]=associatedData[i];i+=1usize;} p+=associatedData.Length+aadPad; i=0usize;
+        while(i<plaintext.Length){mac[p+i]=ciphertext[i];i+=1usize;} p+=plaintext.Length+ctPad;
+        BinaryPrimitives.WriteUInt64LittleEndian(new Span<u8>(mac,p,8usize),associatedData.Length as u64);
+        BinaryPrimitives.WriteUInt64LittleEndian(new Span<u8>(mac,p+8usize,8usize),plaintext.Length as u64);
+        Poly1305.ComputeTag(polyKey,new ReadOnlySpan<u8>(mac),tag);
+        CryptographicOperations.ZeroMemory(new Span<u8>(firstBlock)); CryptographicOperations.ZeroMemory(new Span<u8>(mac));
+    }
+
+    pub static fn Decrypt(key: ReadOnlySpan<u8>, nonce: ReadOnlySpan<u8>, ciphertext: ReadOnlySpan<u8>, associatedData: ReadOnlySpan<u8>, tag: ReadOnlySpan<u8>, plaintext: Span<u8>) -> bool {
+        if (key.Length != 32usize || nonce.Length != 12usize || tag.Length != 16usize) { return false; }
+        if (plaintext.Length < ciphertext.Length) { return false; }
+        var firstBlock=new u8[64usize]; ChaCha20.Block(key,nonce,0u32,new Span<u8>(firstBlock)); var polyKey=new ReadOnlySpan<u8>(firstBlock,0usize,32usize);
+        var aadPad=(16usize-(associatedData.Length&15usize))&15usize; var ctPad=(16usize-(ciphertext.Length&15usize))&15usize;
+        if (associatedData.Length > (~0usize)-aadPad || ciphertext.Length > (~0usize)-ctPad) { CryptographicOperations.ZeroMemory(new Span<u8>(firstBlock)); return false; }
+        var total=associatedData.Length+aadPad;
+        var cipherPadded=ciphertext.Length+ctPad;
+        if (total > (~0usize)-cipherPadded) { CryptographicOperations.ZeroMemory(new Span<u8>(firstBlock)); return false; }
+        total += cipherPadded;
+        if (total > (~0usize)-16usize) { CryptographicOperations.ZeroMemory(new Span<u8>(firstBlock)); return false; }
+        total += 16usize; var mac=new u8[total]; var p:usize=0usize; var i:usize=0usize;
+        while(i<associatedData.Length){mac[p+i]=associatedData[i];i+=1usize;} p+=associatedData.Length+aadPad; i=0usize;
+        while(i<ciphertext.Length){mac[p+i]=ciphertext[i];i+=1usize;} p+=ciphertext.Length+ctPad;
+        BinaryPrimitives.WriteUInt64LittleEndian(new Span<u8>(mac,p,8usize),associatedData.Length as u64);
+        BinaryPrimitives.WriteUInt64LittleEndian(new Span<u8>(mac,p+8usize,8usize),ciphertext.Length as u64);
+        var expected=new u8[16usize]; Poly1305.ComputeTag(polyKey,new ReadOnlySpan<u8>(mac),new Span<u8>(expected));
+        var valid=CryptographicOperations.FixedTimeEquals(new ReadOnlySpan<u8>(expected),tag);
+        if (valid) { ChaCha20.XorKeyStream(key,nonce,1u32,ciphertext,plaintext); }
+        CryptographicOperations.ZeroMemory(new Span<u8>(expected)); CryptographicOperations.ZeroMemory(new Span<u8>(firstBlock)); CryptographicOperations.ZeroMemory(new Span<u8>(mac));
+        return valid;
+    }
+}
+
+// SHA-512 / HMAC-SHA512 for signatures, key derivation and protocols that require the SHA-2/64 family.
+struct Sha512 {
+    priv static fn InitializeK(k:u64*)->void {
+        unsafe {
+            k[0usize]=0x428A2F98D728AE22u64; k[1usize]=0x7137449123EF65CDu64; k[2usize]=0xB5C0FBCFEC4D3B2Fu64; k[3usize]=0xE9B5DBA58189DBBCu64;
+            k[4usize]=0x3956C25BF348B538u64; k[5usize]=0x59F111F1B605D019u64; k[6usize]=0x923F82A4AF194F9Bu64; k[7usize]=0xAB1C5ED5DA6D8118u64;
+            k[8usize]=0xD807AA98A3030242u64; k[9usize]=0x12835B0145706FBEu64; k[10usize]=0x243185BE4EE4B28Cu64; k[11usize]=0x550C7DC3D5FFB4E2u64;
+            k[12usize]=0x72BE5D74F27B896Fu64; k[13usize]=0x80DEB1FE3B1696B1u64; k[14usize]=0x9BDC06A725C71235u64; k[15usize]=0xC19BF174CF692694u64;
+            k[16usize]=0xE49B69C19EF14AD2u64; k[17usize]=0xEFBE4786384F25E3u64; k[18usize]=0x0FC19DC68B8CD5B5u64; k[19usize]=0x240CA1CC77AC9C65u64;
+            k[20usize]=0x2DE92C6F592B0275u64; k[21usize]=0x4A7484AA6EA6E483u64; k[22usize]=0x5CB0A9DCBD41FBD4u64; k[23usize]=0x76F988DA831153B5u64;
+            k[24usize]=0x983E5152EE66DFABu64; k[25usize]=0xA831C66D2DB43210u64; k[26usize]=0xB00327C898FB213Fu64; k[27usize]=0xBF597FC7BEEF0EE4u64;
+            k[28usize]=0xC6E00BF33DA88FC2u64; k[29usize]=0xD5A79147930AA725u64; k[30usize]=0x06CA6351E003826Fu64; k[31usize]=0x142929670A0E6E70u64;
+            k[32usize]=0x27B70A8546D22FFCu64; k[33usize]=0x2E1B21385C26C926u64; k[34usize]=0x4D2C6DFC5AC42AEDu64; k[35usize]=0x53380D139D95B3DFu64;
+            k[36usize]=0x650A73548BAF63DEu64; k[37usize]=0x766A0ABB3C77B2A8u64; k[38usize]=0x81C2C92E47EDAEE6u64; k[39usize]=0x92722C851482353Bu64;
+            k[40usize]=0xA2BFE8A14CF10364u64; k[41usize]=0xA81A664BBC423001u64; k[42usize]=0xC24B8B70D0F89791u64; k[43usize]=0xC76C51A30654BE30u64;
+            k[44usize]=0xD192E819D6EF5218u64; k[45usize]=0xD69906245565A910u64; k[46usize]=0xF40E35855771202Au64; k[47usize]=0x106AA07032BBD1B8u64;
+            k[48usize]=0x19A4C116B8D2D0C8u64; k[49usize]=0x1E376C085141AB53u64; k[50usize]=0x2748774CDF8EEB99u64; k[51usize]=0x34B0BCB5E19B48A8u64;
+            k[52usize]=0x391C0CB3C5C95A63u64; k[53usize]=0x4ED8AA4AE3418ACBu64; k[54usize]=0x5B9CCA4F7763E373u64; k[55usize]=0x682E6FF3D6B2B8A3u64;
+            k[56usize]=0x748F82EE5DEFB2FCu64; k[57usize]=0x78A5636F43172F60u64; k[58usize]=0x84C87814A1F0AB72u64; k[59usize]=0x8CC702081A6439ECu64;
+            k[60usize]=0x90BEFFFA23631E28u64; k[61usize]=0xA4506CEBDE82BDE9u64; k[62usize]=0xBEF9A3F7B2C67915u64; k[63usize]=0xC67178F2E372532Bu64;
+            k[64usize]=0xCA273ECEEA26619Cu64; k[65usize]=0xD186B8C721C0C207u64; k[66usize]=0xEADA7DD6CDE0EB1Eu64; k[67usize]=0xF57D4F7FEE6ED178u64;
+            k[68usize]=0x06F067AA72176FBAu64; k[69usize]=0x0A637DC5A2C898A6u64; k[70usize]=0x113F9804BEF90DAEu64; k[71usize]=0x1B710B35131C471Bu64;
+            k[72usize]=0x28DB77F523047D84u64; k[73usize]=0x32CAAB7B40C72493u64; k[74usize]=0x3C9EBE0A15C9BEBCu64; k[75usize]=0x431D67C49C100D4Cu64;
+            k[76usize]=0x4CC5D4BECB3E42B6u64; k[77usize]=0x597F299CFC657E2Au64; k[78usize]=0x5FCB6FAB3AD6FAECu64; k[79usize]=0x6C44198C4A475817u64;
+        }
+    }
+    priv static pure fn Ch(x:u64,y:u64,z:u64)->u64{return (x&y)^((~x)&z);}
+    priv static pure fn Maj(x:u64,y:u64,z:u64)->u64{return (x&y)^(x&z)^(y&z);}
+    priv static pure fn Big0(x:u64)->u64{return BitOperations.RotateRight(x,28u32)^BitOperations.RotateRight(x,34u32)^BitOperations.RotateRight(x,39u32);}
+    priv static pure fn Big1(x:u64)->u64{return BitOperations.RotateRight(x,14u32)^BitOperations.RotateRight(x,18u32)^BitOperations.RotateRight(x,41u32);}
+    priv static pure fn Small0(x:u64)->u64{return BitOperations.RotateRight(x,1u32)^BitOperations.RotateRight(x,8u32)^(x>>7u64);}
+    priv static pure fn Small1(x:u64)->u64{return BitOperations.RotateRight(x,19u32)^BitOperations.RotateRight(x,61u32)^(x>>6u64);}
+    priv static fn WriteBigEndian(destination:Span<u8>,offset:usize,value:u64)->void{
+        var i:usize=0usize;while(i<8usize){destination[offset+i]=(value>>((7usize-i)*8usize)) as u8;i+=1usize;}
+    }
+
+    pub static fn HashData(data:ReadOnlySpan<u8>)->u8[]{var result=new u8[64usize];Sha512.HashData(data,new Span<u8>(result));return result;}
+    pub static fn HashData(data:ReadOnlySpan<u8>,destination:Span<u8>)->void{
+        if(destination.Length<64usize){trap("SHA-512 destination must contain at least 64 bytes.");}
+        if((data.Length as u64)>2305843009213693951u64){trap("SHA-512 input is too large.");}
+        var withTrailer=data.Length+17usize;if(withTrailer<data.Length){trap("SHA-512 input length overflow.");}
+        var padded=(withTrailer+127usize)&~127usize;if(padded<withTrailer){trap("SHA-512 padded length overflow.");}
+        var message=new u8[padded];var i:usize=0usize;while(i<data.Length){message[i]=data[i];i+=1usize;}message[data.Length]=0x80u8;
+        var bitLength=(data.Length as u64)*8u64;var tail=padded-8usize;i=0usize;while(i<8usize){message[tail+i]=(bitLength>>((7usize-i)*8usize)) as u8;i+=1usize;}
+        var h0:u64=0x6A09E667F3BCC908u64;var h1:u64=0xBB67AE8584CAA73Bu64;var h2:u64=0x3C6EF372FE94F82Bu64;var h3:u64=0xA54FF53A5F1D36F1u64;
+        var h4:u64=0x510E527FADE682D1u64;var h5:u64=0x9B05688C2B3E6C1Fu64;var h6:u64=0x1F83D9ABFB41BD6Bu64;var h7:u64=0x5BE0CD19137E2179u64;
+        var k=stackalloc<u64>(80usize);Sha512.InitializeK(k);var w=stackalloc<u64>(80usize);var block:usize=0usize;
+        while(block<padded){unsafe{
+            var t:usize=0usize;while(t<16usize){var at=block+t*8usize;var value:u64=0u64;var j:usize=0usize;while(j<8usize){value=(value<<8u64)|(message[at+j] as u64);j+=1usize;}w[t]=value;t+=1usize;}
+            while(t<80usize){w[t]=Sha512.Small1(w[t-2usize])+w[t-7usize]+Sha512.Small0(w[t-15usize])+w[t-16usize];t+=1usize;}
+            var a=h0;var b=h1;var c=h2;var d=h3;var e=h4;var f=h5;var g=h6;var h=h7;t=0usize;
+            while(t<80usize){var t1=h+Sha512.Big1(e)+Sha512.Ch(e,f,g)+k[t]+w[t];var t2=Sha512.Big0(a)+Sha512.Maj(a,b,c);h=g;g=f;f=e;e=d+t1;d=c;c=b;b=a;a=t1+t2;t+=1usize;}
+            h0+=a;h1+=b;h2+=c;h3+=d;h4+=e;h5+=f;h6+=g;h7+=h;
+        }block+=128usize;}
+        Sha512.WriteBigEndian(destination,0usize,h0);Sha512.WriteBigEndian(destination,8usize,h1);Sha512.WriteBigEndian(destination,16usize,h2);Sha512.WriteBigEndian(destination,24usize,h3);
+        Sha512.WriteBigEndian(destination,32usize,h4);Sha512.WriteBigEndian(destination,40usize,h5);Sha512.WriteBigEndian(destination,48usize,h6);Sha512.WriteBigEndian(destination,56usize,h7);
+        CryptographicOperations.ZeroMemory(new Span<u8>(message));
+    }
+}
+
+struct HmacSha512 {
+    pub static fn HashData(key:ReadOnlySpan<u8>,data:ReadOnlySpan<u8>)->u8[]{var result=new u8[64usize];HmacSha512.HashData(key,data,new Span<u8>(result));return result;}
+    pub static fn HashData(key:ReadOnlySpan<u8>,data:ReadOnlySpan<u8>,destination:Span<u8>)->void{
+        if(destination.Length<64usize){trap("HMAC-SHA512 destination must contain at least 64 bytes.");}
+        var keyBlock=new u8[128usize];
+        if(key.Length>128usize){var hashed=Sha512.HashData(key);var i:usize=0usize;while(i<64usize){keyBlock[i]=hashed[i];i+=1usize;}CryptographicOperations.ZeroMemory(new Span<u8>(hashed));}
+        else{var i:usize=0usize;while(i<key.Length){keyBlock[i]=key[i];i+=1usize;}}
+        if(data.Length>(~0usize)-128usize){trap("HMAC-SHA512 input length overflow.");}
+        var inner=new u8[128usize+data.Length];var outer=new u8[192usize];var i:usize=0usize;
+        while(i<128usize){inner[i]=keyBlock[i]^0x36u8;outer[i]=keyBlock[i]^0x5Cu8;i+=1usize;}i=0usize;
+        while(i<data.Length){inner[128usize+i]=data[i];i+=1usize;}var innerHash=Sha512.HashData(new ReadOnlySpan<u8>(inner));i=0usize;
+        while(i<64usize){outer[128usize+i]=innerHash[i];i+=1usize;}Sha512.HashData(new ReadOnlySpan<u8>(outer),destination);
+        CryptographicOperations.ZeroMemory(new Span<u8>(keyBlock));CryptographicOperations.ZeroMemory(new Span<u8>(inner));CryptographicOperations.ZeroMemory(new Span<u8>(outer));CryptographicOperations.ZeroMemory(new Span<u8>(innerHash));
+    }
+}
+
+// RFC 5869 HKDF using HMAC-SHA512.
+struct HkdfSha512 {
+    pub static fn Extract(salt: ReadOnlySpan<u8>, inputKeyMaterial: ReadOnlySpan<u8>) -> u8[] {
+        return HmacSha512.HashData(salt, inputKeyMaterial);
+    }
+
+    pub static fn Expand(pseudorandomKey: ReadOnlySpan<u8>, info: ReadOnlySpan<u8>, outputLength: usize) -> u8[] {
+        if (outputLength > 16320usize) { trap("HKDF-SHA512 output cannot exceed 16320 bytes."); }
+        var output = new u8[outputLength];
+        if (outputLength == 0usize) { return output; }
+        if (info.Length > (~0usize) - 65usize) { trap("HKDF-SHA512 info length overflow."); }
+
+        var previous = new u8[64usize];
+        var previousLength: usize = 0usize;
+        var offset: usize = 0usize;
+        var counter: u8 = 1u8;
+        while (offset < outputLength) {
+            var inputLength = previousLength + info.Length + 1usize;
+            var input = new u8[inputLength];
+            var i: usize = 0usize;
+            while (i < previousLength) { input[i] = previous[i]; i += 1usize; }
+            i = 0usize;
+            while (i < info.Length) { input[previousLength + i] = info[i]; i += 1usize; }
+            input[inputLength - 1usize] = counter;
+
+            var block = HmacSha512.HashData(pseudorandomKey, new ReadOnlySpan<u8>(input));
+            i = 0usize;
+            while (i < 64usize) { previous[i] = block[i]; i += 1usize; }
+            previousLength = 64usize;
+
+            var take = outputLength - offset;
+            if (take > 64usize) { take = 64usize; }
+            i = 0usize;
+            while (i < take) { output[offset + i] = block[i]; i += 1usize; }
+            offset += take;
+            CryptographicOperations.ZeroMemory(new Span<u8>(block));
+            CryptographicOperations.ZeroMemory(new Span<u8>(input));
+            if (offset < outputLength) {
+                if (counter == 255u8) { trap("HKDF-SHA512 block counter overflow."); }
+                counter += 1u8;
+            }
+        }
+        CryptographicOperations.ZeroMemory(new Span<u8>(previous));
+        return output;
+    }
+
+    pub static fn DeriveKey(inputKeyMaterial: ReadOnlySpan<u8>, salt: ReadOnlySpan<u8>, info: ReadOnlySpan<u8>, outputLength: usize) -> u8[] {
+        var pseudorandomKey = HkdfSha512.Extract(salt, inputKeyMaterial);
+        var output = HkdfSha512.Expand(new ReadOnlySpan<u8>(pseudorandomKey), info, outputLength);
+        CryptographicOperations.ZeroMemory(new Span<u8>(pseudorandomKey));
+        return output;
+    }
+}
+
+struct Pbkdf2Sha512 {
+    pub static fn DeriveKey(password: ReadOnlySpan<u8>, salt: ReadOnlySpan<u8>, iterations: u32, outputLength: usize) -> u8[] {
+        if (iterations == 0u32) { trap("PBKDF2 iteration count must be positive."); }
+        if ((outputLength as u64) > (0xFFFFFFFFu64 * 64u64)) { trap("PBKDF2 output is too large."); }
+        var output = new u8[outputLength];
+        if (outputLength == 0usize) { return output; }
+        if (salt.Length > (~0usize) - 4usize) { trap("PBKDF2 salt length overflow."); }
+        var input = new u8[salt.Length + 4usize];
+        var si: usize = 0usize;
+        while (si < salt.Length) { input[si] = salt[si]; si += 1usize; }
+
+        var blockIndex: u32 = 1u32;
+        var offset: usize = 0usize;
+        while (offset < outputLength) {
+            input[salt.Length] = (blockIndex >> 24u32) as u8;
+            input[salt.Length + 1usize] = (blockIndex >> 16u32) as u8;
+            input[salt.Length + 2usize] = (blockIndex >> 8u32) as u8;
+            input[salt.Length + 3usize] = blockIndex as u8;
+            var u = HmacSha512.HashData(password, new ReadOnlySpan<u8>(input));
+            var t = new u8[64usize];
+            var j: usize = 0usize;
+            while (j < 64usize) { t[j] = u[j]; j += 1usize; }
+            var round: u32 = 1u32;
+            while (round < iterations) {
+                var next = HmacSha512.HashData(password, new ReadOnlySpan<u8>(u));
+                CryptographicOperations.ZeroMemory(new Span<u8>(u));
+                u = next;
+                j = 0usize;
+                while (j < 64usize) { t[j] ^= u[j]; j += 1usize; }
+                round += 1u32;
+            }
+            var take = outputLength - offset;
+            if (take > 64usize) { take = 64usize; }
+            j = 0usize;
+            while (j < take) { output[offset + j] = t[j]; j += 1usize; }
+            CryptographicOperations.ZeroMemory(new Span<u8>(u));
+            CryptographicOperations.ZeroMemory(new Span<u8>(t));
+            offset += take;
+            if (offset < outputLength) {
+                if (blockIndex == 0xFFFFFFFFu32) { trap("PBKDF2 block index overflow."); }
+                blockIndex += 1u32;
+            }
+        }
+        CryptographicOperations.ZeroMemory(new Span<u8>(input));
+        return output;
+    }
+}

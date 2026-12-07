@@ -1,0 +1,1 @@
+[Layout(.C)] struct Flags { [Bits(3)] var a: u8; [Bits(5)] var b:u8; }

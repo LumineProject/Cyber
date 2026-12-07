@@ -1,0 +1,153 @@
+// Cyber Standard Library — portable bit operations v0.9.
+// Source implementation keeps these helpers usable even where target-specific intrinsics are absent.
+struct BitOperations {
+    pub static pure fn ByteSwap(value: u16) -> u16 {
+        return ((value & 0x00FFu16) << 8u16) | ((value & 0xFF00u16) >> 8u16);
+    }
+
+    pub static pure fn ByteSwap(value: u32) -> u32 {
+        return ((value & 0x000000FFu32) << 24u32)
+            | ((value & 0x0000FF00u32) << 8u32)
+            | ((value & 0x00FF0000u32) >> 8u32)
+            | ((value & 0xFF000000u32) >> 24u32);
+    }
+
+    pub static pure fn ByteSwap(value: u64) -> u64 {
+        var low = BitOperations.ByteSwap(value as u32) as u64;
+        var high = BitOperations.ByteSwap((value >> 32u64) as u32) as u64;
+        return (low << 32u64) | high;
+    }
+
+    pub static pure fn RotateLeft(value: u32, count: u32) -> u32 {
+        var shift = count & 31u32;
+        if (shift == 0u32) { return value; }
+        return (value << shift) | (value >> (32u32 - shift));
+    }
+
+    pub static pure fn RotateRight(value: u32, count: u32) -> u32 {
+        var shift = count & 31u32;
+        if (shift == 0u32) { return value; }
+        return (value >> shift) | (value << (32u32 - shift));
+    }
+
+    pub static pure fn RotateLeft(value: u64, count: u32) -> u64 {
+        var shift = count & 63u32;
+        if (shift == 0u32) { return value; }
+        return (value << (shift as u64)) | (value >> ((64u32 - shift) as u64));
+    }
+
+    pub static pure fn RotateRight(value: u64, count: u32) -> u64 {
+        var shift = count & 63u32;
+        if (shift == 0u32) { return value; }
+        return (value >> (shift as u64)) | (value << ((64u32 - shift) as u64));
+    }
+
+    pub static pure fn PopCount(value: u32) -> i32 {
+        var x = value;
+        var result: i32 = 0i32;
+        while (x != 0u32) {
+            x &= x - 1u32;
+            result += 1i32;
+        }
+        return result;
+    }
+
+    pub static pure fn PopCount(value: u64) -> i32 {
+        var x = value;
+        var result: i32 = 0i32;
+        while (x != 0u64) {
+            x &= x - 1u64;
+            result += 1i32;
+        }
+        return result;
+    }
+
+    pub static pure fn LeadingZeroCount(value: u32) -> i32 {
+        if (value == 0u32) { return 32i32; }
+        var mask = 0x80000000u32;
+        var count: i32 = 0i32;
+        while ((value & mask) == 0u32) {
+            count += 1i32;
+            mask >>= 1u32;
+        }
+        return count;
+    }
+
+    pub static pure fn TrailingZeroCount(value: u32) -> i32 {
+        if (value == 0u32) { return 32i32; }
+        var x = value;
+        var count: i32 = 0i32;
+        while ((x & 1u32) == 0u32) {
+            count += 1i32;
+            x >>= 1u32;
+        }
+        return count;
+    }
+
+    pub static pure fn LeadingZeroCount(value: u64) -> i32 {
+        if (value == 0u64) { return 64i32; }
+        var mask = 0x8000000000000000u64;
+        var count: i32 = 0i32;
+        while ((value & mask) == 0u64) {
+            count += 1i32;
+            mask >>= 1u64;
+        }
+        return count;
+    }
+
+    pub static pure fn TrailingZeroCount(value: u64) -> i32 {
+        if (value == 0u64) { return 64i32; }
+        var x = value;
+        var count: i32 = 0i32;
+        while ((x & 1u64) == 0u64) {
+            count += 1i32;
+            x >>= 1u64;
+        }
+        return count;
+    }
+
+
+    pub static pure fn IsPowerOfTwo(value: u32) -> bool { return value != 0u32 && (value & (value - 1u32)) == 0u32; }
+    pub static pure fn IsPowerOfTwo(value: u64) -> bool { return value != 0u64 && (value & (value - 1u64)) == 0u64; }
+
+    pub static pure fn Log2(value: u32) -> i32 {
+        if (value == 0u32) { return -1i32; }
+        return 31i32 - BitOperations.LeadingZeroCount(value);
+    }
+    pub static pure fn Log2(value: u64) -> i32 {
+        if (value == 0u64) { return -1i32; }
+        return 63i32 - BitOperations.LeadingZeroCount(value);
+    }
+
+    pub static pure fn RoundUpToPowerOfTwo(value: u32) -> u32 {
+        if (value <= 1u32) { return value; }
+        if (value > 0x80000000u32) { trap("Power-of-two rounding overflow."); }
+        var x = value - 1u32;
+        x |= x >> 1u32; x |= x >> 2u32; x |= x >> 4u32; x |= x >> 8u32; x |= x >> 16u32;
+        return x + 1u32;
+    }
+
+    pub static pure fn RoundUpToPowerOfTwo(value: u64) -> u64 {
+        if (value <= 1u64) { return value; }
+        if (value > 0x8000000000000000u64) { trap("Power-of-two rounding overflow."); }
+        var x = value - 1u64;
+        x |= x >> 1u64; x |= x >> 2u64; x |= x >> 4u64; x |= x >> 8u64;
+        x |= x >> 16u64; x |= x >> 32u64;
+        return x + 1u64;
+    }
+
+    pub static pure fn ReverseBits(value: u32) -> u32 {
+        var x=value;
+        x=((x&0x55555555u32)<<1u32)|((x>>1u32)&0x55555555u32);
+        x=((x&0x33333333u32)<<2u32)|((x>>2u32)&0x33333333u32);
+        x=((x&0x0F0F0F0Fu32)<<4u32)|((x>>4u32)&0x0F0F0F0Fu32);
+        x=((x&0x00FF00FFu32)<<8u32)|((x>>8u32)&0x00FF00FFu32);
+        return (x<<16u32)|(x>>16u32);
+    }
+
+    pub static pure fn ReverseBits(value: u64) -> u64 {
+        var low=BitOperations.ReverseBits(value as u32) as u64;
+        var high=BitOperations.ReverseBits((value>>32u64) as u32) as u64;
+        return (low<<32u64)|high;
+    }
+}

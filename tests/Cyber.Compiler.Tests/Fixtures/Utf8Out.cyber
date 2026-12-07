@@ -1,0 +1,98 @@
+// Real CYLIB std/text regression: success, failure, index and out contract.
+import "std/text";
+fn check(data:u8[], start:usize, expected:bool, scalar:u32, next:usize)->bool {
+    var index=start;
+    var rune=new Rune(65u32);
+    var decoded=Utf8.TryDecodeNext(new ReadOnlySpan<u8>(data),ref index,out rune);
+    if(decoded!=expected || index!=next || rune.Value!=scalar){return false;}
+    if(!decoded){return true;}
+    var encoded=new u8[4usize];
+    var count=rune.EncodeUtf8(new Span<u8>(encoded));
+    if(count!=next-start){return false;}
+    var i:usize=0usize;
+    while(i<count){if(encoded[i]!=data[start+i]){return false;}i+=1usize;}
+    return true;
+}
+fn main()->i32 {
+    var data1=new u8[1usize];
+    data1[0usize]=0x00u8;
+    if(!check(data1,0usize,true,0x0u32,1usize)){return 1i32;}
+    var data2=new u8[1usize];
+    data2[0usize]=0x7Fu8;
+    if(!check(data2,0usize,true,0x7Fu32,1usize)){return 2i32;}
+    var data3=new u8[2usize];
+    data3[0usize]=0xC2u8;data3[1usize]=0x80u8;
+    if(!check(data3,0usize,true,0x80u32,2usize)){return 3i32;}
+    var data4=new u8[2usize];
+    data4[0usize]=0xDFu8;data4[1usize]=0xBFu8;
+    if(!check(data4,0usize,true,0x7FFu32,2usize)){return 4i32;}
+    var data5=new u8[3usize];
+    data5[0usize]=0xE0u8;data5[1usize]=0xA0u8;data5[2usize]=0x80u8;
+    if(!check(data5,0usize,true,0x800u32,3usize)){return 5i32;}
+    var data6=new u8[3usize];
+    data6[0usize]=0xEDu8;data6[1usize]=0x9Fu8;data6[2usize]=0xBFu8;
+    if(!check(data6,0usize,true,0xD7FFu32,3usize)){return 6i32;}
+    var data7=new u8[3usize];
+    data7[0usize]=0xEEu8;data7[1usize]=0x80u8;data7[2usize]=0x80u8;
+    if(!check(data7,0usize,true,0xE000u32,3usize)){return 7i32;}
+    var data8=new u8[3usize];
+    data8[0usize]=0xEFu8;data8[1usize]=0xBFu8;data8[2usize]=0xBFu8;
+    if(!check(data8,0usize,true,0xFFFFu32,3usize)){return 8i32;}
+    var data9=new u8[4usize];
+    data9[0usize]=0xF0u8;data9[1usize]=0x90u8;data9[2usize]=0x80u8;data9[3usize]=0x80u8;
+    if(!check(data9,0usize,true,0x10000u32,4usize)){return 9i32;}
+    var data10=new u8[4usize];
+    data10[0usize]=0xF4u8;data10[1usize]=0x8Fu8;data10[2usize]=0xBFu8;data10[3usize]=0xBFu8;
+    if(!check(data10,0usize,true,0x10FFFFu32,4usize)){return 10i32;}
+    var data11=new u8[6usize];
+    data11[0usize]=0x41u8;data11[1usize]=0xF0u8;data11[2usize]=0x9Fu8;data11[3usize]=0x98u8;data11[4usize]=0x80u8;data11[5usize]=0x42u8;
+    if(!check(data11,1usize,true,0x1F600u32,5usize)){return 11i32;}
+    var data12=new u8[0usize];
+    if(!check(data12,0usize,false,0x0u32,0usize)){return 12i32;}
+    var data13=new u8[1usize];
+    data13[0usize]=0x41u8;
+    if(!check(data13,1usize,false,0x0u32,1usize)){return 13i32;}
+    var data14=new u8[1usize];
+    data14[0usize]=0x41u8;
+    if(!check(data14,2usize,false,0x0u32,2usize)){return 14i32;}
+    var data15=new u8[1usize];
+    data15[0usize]=0x80u8;
+    if(!check(data15,0usize,false,0x0u32,0usize)){return 15i32;}
+    var data16=new u8[2usize];
+    data16[0usize]=0xC0u8;data16[1usize]=0x80u8;
+    if(!check(data16,0usize,false,0x0u32,0usize)){return 16i32;}
+    var data17=new u8[1usize];
+    data17[0usize]=0xC2u8;
+    if(!check(data17,0usize,false,0x0u32,0usize)){return 17i32;}
+    var data18=new u8[2usize];
+    data18[0usize]=0xC2u8;data18[1usize]=0x41u8;
+    if(!check(data18,0usize,false,0x0u32,0usize)){return 18i32;}
+    var data19=new u8[3usize];
+    data19[0usize]=0xE0u8;data19[1usize]=0x80u8;data19[2usize]=0x80u8;
+    if(!check(data19,0usize,false,0x0u32,0usize)){return 19i32;}
+    var data20=new u8[2usize];
+    data20[0usize]=0xE2u8;data20[1usize]=0x82u8;
+    if(!check(data20,0usize,false,0x0u32,0usize)){return 20i32;}
+    var data21=new u8[3usize];
+    data21[0usize]=0xE2u8;data21[1usize]=0x82u8;data21[2usize]=0x41u8;
+    if(!check(data21,0usize,false,0x0u32,0usize)){return 21i32;}
+    var data22=new u8[3usize];
+    data22[0usize]=0xEDu8;data22[1usize]=0xA0u8;data22[2usize]=0x80u8;
+    if(!check(data22,0usize,false,0x0u32,0usize)){return 22i32;}
+    var data23=new u8[4usize];
+    data23[0usize]=0xF0u8;data23[1usize]=0x80u8;data23[2usize]=0x80u8;data23[3usize]=0x80u8;
+    if(!check(data23,0usize,false,0x0u32,0usize)){return 23i32;}
+    var data24=new u8[4usize];
+    data24[0usize]=0xF4u8;data24[1usize]=0x90u8;data24[2usize]=0x80u8;data24[3usize]=0x80u8;
+    if(!check(data24,0usize,false,0x0u32,0usize)){return 24i32;}
+    var data25=new u8[4usize];
+    data25[0usize]=0xF5u8;data25[1usize]=0x80u8;data25[2usize]=0x80u8;data25[3usize]=0x80u8;
+    if(!check(data25,0usize,false,0x0u32,0usize)){return 25i32;}
+    var data26=new u8[3usize];
+    data26[0usize]=0xF0u8;data26[1usize]=0x9Fu8;data26[2usize]=0x98u8;
+    if(!check(data26,0usize,false,0x0u32,0usize)){return 26i32;}
+    var data27=new u8[3usize];
+    data27[0usize]=0x41u8;data27[1usize]=0xE2u8;data27[2usize]=0x82u8;
+    if(!check(data27,1usize,false,0x0u32,1usize)){return 27i32;}
+    return 0i32;
+}

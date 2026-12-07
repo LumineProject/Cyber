@@ -1,0 +1,1 @@
+fn main()->i32{ var a:f64=1.7; var n:i8=a as i8; return n as i32; }

@@ -1,0 +1,1 @@
+fn main() -> i32 { using var resource = Acquire(); return 0; }

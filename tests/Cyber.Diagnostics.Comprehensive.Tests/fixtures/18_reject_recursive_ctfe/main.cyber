@@ -1,0 +1,1 @@
+pure fn recurse(n: i32) -> i32 { return recurse(n); } const c: i32 = recurse(1); fn main() -> i32 { return 0; }

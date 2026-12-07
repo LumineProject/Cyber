@@ -1,0 +1,1 @@
+fn bump(x: i8) -> i8 { return x + 1; } fn main() -> i32 { let n: i8 = bump(127); return 0; }

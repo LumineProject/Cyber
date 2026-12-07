@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<TargetFramework>net10.0</TargetFramework>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		<LangVersion>14.0</LangVersion>
+		<RootNamespace>Cyber.Compiler</RootNamespace>
+		<AssemblyName>cyberc</AssemblyName>
+		<Description>Cyber language compiler/toolchain host with backend-neutral Low IR, Lumine VM backend and LLVM native backend.</Description>
+		<Deterministic>true</Deterministic>
+		<AnalysisLevel>latest-recommended</AnalysisLevel>
+	</PropertyGroup>
+	<ItemGroup>
+		<ProjectReference Include="..\Lumine.Runtime\Lumine.Runtime.csproj" />
+	</ItemGroup>
+	<ItemGroup>
+		<Content Include="../../stdlib/compiled/**/*.cylib">
+			<Link>stdlib/%(RecursiveDir)%(Filename)%(Extension)</Link>
+			<TargetPath>stdlib/%(RecursiveDir)%(Filename)%(Extension)</TargetPath>
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+			<CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+		</Content>
+	</ItemGroup>
+</Project>

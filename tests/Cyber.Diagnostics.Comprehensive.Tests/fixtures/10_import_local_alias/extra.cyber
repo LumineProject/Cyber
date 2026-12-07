@@ -1,0 +1,1 @@
+pub fn Add(n: i32) -> i32 { return n + 5; }

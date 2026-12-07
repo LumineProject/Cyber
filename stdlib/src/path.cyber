@@ -1,0 +1,260 @@
+import "std/string";
+
+// Cyber Standard Library — lexical path helpers v0.11.
+// These functions never touch the file system and are therefore safe in restricted sandboxes.
+
+struct Path {
+	pub static pure fn DirectorySeparatorChar() -> u8 {
+		when (target.os == .windows) {
+			return 92u8;
+		}
+		when (target.os != .windows) {
+			return 47u8;
+		}
+		return 47u8;
+	}
+
+	pub static pure fn AltDirectorySeparatorChar() -> u8 {
+		return 47u8;
+	}
+
+	pub static pure fn IsPathSeparator(value: u8) -> bool {
+		when (target.os == .windows) {
+			return value == 47u8 || value == 92u8;
+		}
+		when (target.os != .windows) {
+			return value == 47u8;
+		}
+		return value == 47u8;
+	}
+
+	pub static pure fn IsPathRooted(path: ReadOnlySpan<u8>) -> bool {
+		if (path.Length == 0usize) {
+			return false;
+		}
+		when (target.os == .windows) {
+			if (Path.IsPathSeparator(path[0usize])) {
+				return true;
+			}
+			return path.Length >= 2usize && path[1usize] == 58u8
+				&& ((path[0usize] >= 65u8 && path[0usize] <= 90u8) || (path[0usize] >= 97u8 && path[0usize] <= 122u8));
+		}
+		when (target.os != .windows) {
+			return path[0usize] == 47u8;
+		}
+		return path[0usize] == 47u8;
+	}
+
+	// Number of bytes occupied by a lexical root. On Windows this recognizes drive roots
+	// and UNC roots (//server/share/); on POSIX it recognizes '/'.
+	pub static pure fn GetRootLength(path: ReadOnlySpan<u8>) -> usize {
+		if (path.Length == 0usize) {
+			return 0usize;
+		}
+		when (target.os == .windows) {
+			if (path.Length >= 2usize && path[1usize] == 58u8
+				&& ((path[0usize] >= 65u8 && path[0usize] <= 90u8) || (path[0usize] >= 97u8 && path[0usize] <= 122u8))) {
+				if (path.Length >= 3usize && Path.IsPathSeparator(path[2usize])) {
+					return 3usize;
+				}
+				return 2usize;
+			}
+			if (path.Length >= 2usize && Path.IsPathSeparator(path[0usize]) && Path.IsPathSeparator(path[1usize])) {
+				var i:usize=2usize;
+				// server component
+				while (i < path.Length && !Path.IsPathSeparator(path[i])) {
+					i += 1usize;
+				}
+				if (i == path.Length) {
+					return path.Length;
+				}
+				while (i < path.Length && Path.IsPathSeparator(path[i])) {
+					i += 1usize;
+				}
+				// share component
+				while (i < path.Length && !Path.IsPathSeparator(path[i])) {
+					i += 1usize;
+				}
+				if (i < path.Length) {
+					return i + 1usize;
+				}
+				return i;
+			}
+			if (Path.IsPathSeparator(path[0usize])) {
+				return 1usize;
+			}
+			return 0usize;
+		}
+		when (target.os != .windows) {
+			return path[0usize] == 47u8 ? 1usize : 0usize;
+		}
+		return path[0usize] == 47u8 ? 1usize : 0usize;
+	}
+
+	pub static fn GetPathRoot(path: ReadOnlySpan<u8>) -> string8 {
+		var length=Path.GetRootLength(path);
+		var result=new u8[length];
+		var i:usize=0usize;
+		while(i<length){result[i]=path[i];i+=1usize;} return new string8(result,length);
+	}
+
+	pub static fn GetFileName(path: ReadOnlySpan<u8>) -> string8 {
+		var start:usize=path.Length;
+		while(start>0usize) {
+			if(Path.IsPathSeparator(path[start-1usize])){break;}start-=1usize;
+		}
+		var len=path.Length-start;
+		var result=new u8[len];
+		var i:usize=0usize;
+		while(i<len){result[i]=path[start+i];i+=1usize;} return new string8(result,len);
+	}
+
+	pub static fn GetDirectoryName(path: ReadOnlySpan<u8>) -> string8 {
+		if(path.Length==0usize) {
+			return new string8(new u8[0usize],0usize);
+		}
+		var root=Path.GetRootLength(path);
+		var end=path.Length;
+		while(end>root&&Path.IsPathSeparator(path[end-1usize])) {
+			end-=1usize;
+		}
+		while(end>root&&!Path.IsPathSeparator(path[end-1usize])) {
+			end-=1usize;
+		}
+		if(end<=root){
+			var rootResult=new u8[root];
+			var r:usize=0usize;
+			while(r<root){rootResult[r]=path[r];r+=1usize;}return new string8(rootResult,root);
+		}
+		var directoryLength=end-1usize;
+		while(directoryLength>root&&Path.IsPathSeparator(path[directoryLength-1usize])) {
+			directoryLength-=1usize;
+		}
+		if(directoryLength<root) {
+			directoryLength=root;
+		}
+		var result=new u8[directoryLength];
+		var i:usize=0usize;
+		while(i<directoryLength) {
+			result[i]=path[i];
+			i+=1usize;
+		}
+		return new string8(result,directoryLength);
+	}
+
+	pub static fn GetExtension(path: ReadOnlySpan<u8>) -> string8 {
+		var fileStart:usize=path.Length;
+		var dot:usize=path.Length;
+		while(fileStart>0usize){
+			var value=path[fileStart-1usize];
+			if(Path.IsPathSeparator(value)) {
+				break;
+			}
+			if(value==46u8&&dot==path.Length) {
+				dot=fileStart-1usize;
+			}
+			fileStart-=1usize;
+		}
+		if(dot==path.Length||dot==fileStart) {
+			return new string8(new u8[0usize],0usize);
+		}
+		var len=path.Length-dot;
+		var result=new u8[len];
+		var i:usize=0usize;
+		while(i<len) {
+			result[i]=path[dot+i];
+			i+=1usize;
+		}
+		return new string8(result,len);
+	}
+
+	pub static fn GetFileNameWithoutExtension(path: ReadOnlySpan<u8>) -> string8 {
+		var file=Path.GetFileName(path);
+		var span=file.AsSpan();
+		var dot=span.Length;
+		var i=span.Length;
+		while(i>0usize) {
+			i-=1usize;
+			if(span[i]==46u8) {
+				dot=i;
+				break;
+			}
+		}
+		if(dot==0usize||dot==span.Length) {
+			return file;
+		}
+		var result=new u8[dot];
+		i=0usize;
+		while(i<dot){result[i]=span[i];i+=1usize;}return new string8(result,dot);
+	}
+
+	pub static fn Combine(left: ReadOnlySpan<u8>, right: ReadOnlySpan<u8>) -> string8 {
+		if(right.Length!=0usize&&Path.IsPathRooted(right)) {
+			var rooted=new u8[right.Length];
+			var ri:usize=0usize;
+			while(ri<right.Length){rooted[ri]=right[ri];ri+=1usize;}return new string8(rooted,rooted.Length);
+		}
+		if(left.Length==0usize) {
+			var copy=new u8[right.Length];
+			var i:usize=0usize;
+			while(i<right.Length){copy[i]=right[i];i+=1usize;}return new string8(copy,copy.Length);
+		}
+		if(right.Length==0usize) {
+			var copy=new u8[left.Length];
+			var i:usize=0usize;
+			while(i<left.Length){copy[i]=left[i];i+=1usize;}return new string8(copy,copy.Length);
+		}
+		var leftSep=Path.IsPathSeparator(left[left.Length-1usize]);
+		var rightSep=Path.IsPathSeparator(right[0usize]);
+		var skipRight:usize=(leftSep&&rightSep)?1usize:0usize;
+		var addSep:usize=(!leftSep&&!rightSep)?1usize:0usize;
+		if(addSep>(~0usize)-left.Length) {
+			trap("Path length overflow.");
+		}
+		var baseLength=left.Length+addSep;
+		if(right.Length-skipRight>(~0usize)-baseLength) {
+			trap("Path length overflow.");
+		}
+		var total=baseLength+right.Length-skipRight;
+		var output=new u8[total];
+		var p:usize=0usize;
+		var i:usize=0usize;
+		while(i<left.Length) {
+			output[p]=left[i];
+			p+=1usize;
+			i+=1usize;
+		}
+		if(addSep!=0usize) {
+			output[p]=Path.DirectorySeparatorChar();
+			p+=1usize;
+		}
+		i=skipRight;
+		while(i<right.Length){output[p]=right[i];p+=1usize;i+=1usize;}return new string8(output,total);
+	}
+
+	pub static fn NormalizeSeparators(path: ReadOnlySpan<u8>) -> string8 {
+		var output=new u8[path.Length];
+		var count:usize=0usize;
+		var previousSeparator=false;
+		var i:usize=0usize;
+		var preserveLeadingPair=false;
+		when (target.os == .windows) {
+			preserveLeadingPair=path.Length>=2usize&&Path.IsPathSeparator(path[0usize])&&Path.IsPathSeparator(path[1usize]);
+		}
+		while(i<path.Length){
+			var value=path[i];
+			var separator=Path.IsPathSeparator(value);
+			if(separator){
+				var keep=!previousSeparator||count==0usize||(preserveLeadingPair&&i==1usize);
+				if(keep) {
+					output[count]=Path.DirectorySeparatorChar();
+					count+=1usize;
+				}
+			}else{output[count]=value;
+			count+=1usize;}
+			previousSeparator=separator;
+			i+=1usize;
+		}
+		return new string8(output,count);
+	}
+}

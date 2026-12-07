@@ -1,0 +1,375 @@
+import "std/system";
+import "std/bits";
+
+// Cyber Standard Library — System.IO foundation v0.9
+//
+// All stream behavior in this module is ordinary Cyber source. The compiler only supplies
+// arrays, generics, pointer/reference mechanics and ordinary calls. OS-backed FileStream,
+// File and Directory can build on NativeImport/VM syscalls without moving stream semantics
+// into Cyber.Compiler.
+
+struct SeekOrigin {
+    pub static const Begin: i32 = 0i32;
+    pub static const Current: i32 = 1i32;
+    pub static const End: i32 = 2i32;
+}
+
+when (target.runtime == .native) {
+    fn __ioReleaseArray<T>(array: T[]) -> void { delete array; }
+}
+
+when (target.runtime == .lumine) {
+    fn __ioReleaseArray<T>(array: T[]) -> void { }
+}
+
+interface IStream : IDisposable {
+    prop CanRead: bool { get; }
+    prop CanSeek: bool { get; }
+    prop CanWrite: bool { get; }
+    prop Length: usize { get; }
+    prop Position: usize { get; set; }
+    fn Read(destination: Span<u8>) -> usize;
+    fn Write(source: ReadOnlySpan<u8>) -> void;
+    fn Seek(offset: i64, origin: i32) -> usize;
+    fn SetLength(value: usize) -> void;
+}
+
+class MemoryStream : IStream {
+    priv var buffer: u8[];
+    priv var length: usize;
+    priv var position: usize;
+    priv var writable: bool;
+    priv var ownsBuffer: bool;
+    priv var disposed: bool;
+
+    new() {
+        this.buffer = new u8[256usize];
+        this.length = 0usize;
+        this.position = 0usize;
+        this.writable = true;
+        this.ownsBuffer = true;
+        this.disposed = false;
+    }
+
+    new(capacity: usize) {
+        this.buffer = new u8[capacity];
+        this.length = 0usize;
+        this.position = 0usize;
+        this.writable = true;
+        this.ownsBuffer = true;
+        this.disposed = false;
+    }
+
+    new(source: u8[]) {
+        this.buffer = source;
+        this.length = source.Length;
+        this.position = 0usize;
+        this.writable = true;
+        this.ownsBuffer = false;
+        this.disposed = false;
+    }
+
+    new(source: u8[], writable: bool) {
+        this.buffer = source;
+        this.length = source.Length;
+        this.position = 0usize;
+        this.writable = writable;
+        this.ownsBuffer = false;
+        this.disposed = false;
+    }
+
+    finally {
+        if (!this.disposed && this.ownsBuffer) {
+            __ioReleaseArray<u8>(this.buffer);
+        }
+    }
+
+    priv fn EnsureOpen() -> void {
+        if (this.disposed) { trap("MemoryStream is disposed."); }
+    }
+
+    priv fn EnsureWritable() -> void {
+        this.EnsureOpen();
+        if (!this.writable) { trap("MemoryStream is not writable."); }
+    }
+
+    priv fn EnsureCapacity(required: usize) -> void {
+        var current = this.buffer.Length;
+        if (required <= current) { return; }
+        var next = current < 256usize ? 256usize : current;
+        while (next < required) {
+            var doubled = next * 2usize;
+            if (doubled <= next) { next = required; break; }
+            next = doubled;
+        }
+        var replacement = new u8[next];
+        var i: usize = 0usize;
+        while (i < this.length) {
+            replacement[i] = this.buffer[i];
+            i += 1usize;
+        }
+        var old = this.buffer;
+        var releaseOld = this.ownsBuffer;
+        this.buffer = replacement;
+        this.ownsBuffer = true;
+        if (releaseOld) { __ioReleaseArray<u8>(old); }
+    }
+
+    pub prop CanRead: bool => !this.disposed;
+    pub prop CanSeek: bool => !this.disposed;
+    pub prop CanWrite: bool => !this.disposed && this.writable;
+    pub prop Length: usize { get { this.EnsureOpen(); return this.length; } }
+    pub prop Capacity: usize { get { this.EnsureOpen(); return this.buffer.Length; } }
+
+    pub prop Position: usize {
+        get { this.EnsureOpen(); return this.position; }
+        set {
+            this.EnsureOpen();
+            this.position = value;
+        }
+    }
+
+    pub fn Read(destination: Span<u8>) -> usize {
+        this.EnsureOpen();
+        if (this.position >= this.length || destination.Length == 0usize) { return 0usize; }
+        var available = this.length - this.position;
+        var count = destination.Length < available ? destination.Length : available;
+        var i: usize = 0usize;
+        while (i < count) {
+            destination[i] = this.buffer[this.position + i];
+            i += 1usize;
+        }
+        this.position += count;
+        return count;
+    }
+
+    pub fn ReadByte() -> i32 {
+        this.EnsureOpen();
+        if (this.position >= this.length) { return -1i32; }
+        var value = this.buffer[this.position];
+        this.position += 1usize;
+        return value as i32;
+    }
+
+    pub fn Write(source: ReadOnlySpan<u8>) -> void {
+        this.EnsureWritable();
+        if (source.Length == 0usize) { return; }
+        var required = this.position + source.Length;
+        if (required < this.position) { trap("MemoryStream length overflow."); }
+        this.EnsureCapacity(required);
+
+        // Seeking beyond Length creates a zero-filled gap, matching normal stream semantics.
+        var gap = this.length;
+        while (gap < this.position) {
+            this.buffer[gap] = 0u8;
+            gap += 1usize;
+        }
+
+        var i: usize = 0usize;
+        while (i < source.Length) {
+            this.buffer[this.position + i] = source[i];
+            i += 1usize;
+        }
+        this.position = required;
+        if (required > this.length) { this.length = required; }
+    }
+
+    pub fn ReadExactly(destination: Span<u8>) -> void {
+        var offset: usize = 0usize;
+        while (offset < destination.Length) {
+            var read = this.Read(destination.Slice(offset));
+            if (read == 0usize) { trap("Unexpected end of stream."); }
+            offset += read;
+        }
+    }
+
+    pub fn CopyTo(destination: MemoryStream) -> void {
+        this.EnsureOpen();
+        if (destination == null) { trap("Destination stream cannot be null."); }
+        var buffer = new u8[81920usize];
+        while (true) {
+            var read = this.Read(new Span<u8>(buffer));
+            if (read == 0usize) { break; }
+            destination.Write(new ReadOnlySpan<u8>(buffer, 0usize, read));
+        }
+        __ioReleaseArray<u8>(buffer);
+    }
+
+    pub fn WriteByte(value: u8) -> void {
+        this.EnsureWritable();
+        var required = this.position + 1usize;
+        if (required <= this.position) { trap("MemoryStream length overflow."); }
+        this.EnsureCapacity(required);
+        var gap = this.length;
+        while (gap < this.position) {
+            this.buffer[gap] = 0u8;
+            gap += 1usize;
+        }
+        this.buffer[this.position] = value;
+        this.position = required;
+        if (required > this.length) { this.length = required; }
+    }
+
+    pub fn Seek(offset: i64, origin: i32) -> usize {
+        this.EnsureOpen();
+        var base: i64 = 0i64;
+        if (origin == SeekOrigin.Begin) {
+            base = 0i64;
+        } else if (origin == SeekOrigin.Current) {
+            if (this.position > 9223372036854775807usize) { trap("MemoryStream position exceeds i64 range."); }
+            base = this.position as i64;
+        } else if (origin == SeekOrigin.End) {
+            if (this.length > 9223372036854775807usize) { trap("MemoryStream length exceeds i64 range."); }
+            base = this.length as i64;
+        } else {
+            trap("Invalid SeekOrigin.");
+        }
+        var next = base + offset;
+        if ((offset > 0i64 && next < base) || (offset < 0i64 && next > base)) { trap("MemoryStream seek overflow."); }
+        if (next < 0i64) { trap("Cannot seek before the beginning of a stream."); }
+        this.position = next as usize;
+        return this.position;
+    }
+
+    pub fn SetLength(value: usize) -> void {
+        this.EnsureWritable();
+        this.EnsureCapacity(value);
+        if (value > this.length) {
+            var i = this.length;
+            while (i < value) {
+                this.buffer[i] = 0u8;
+                i += 1usize;
+            }
+        }
+        this.length = value;
+        if (this.position > value) { this.position = value; }
+    }
+
+    pub fn ToArray() -> u8[] {
+        this.EnsureOpen();
+        var result = new u8[this.length];
+        var i: usize = 0usize;
+        while (i < this.length) {
+            result[i] = this.buffer[i];
+            i += 1usize;
+        }
+        return result;
+    }
+
+    pub fn AsSpan() -> Span<u8> {
+        this.EnsureOpen();
+        return new Span<u8>(this.buffer, 0usize, this.length);
+    }
+
+    pub fn AsReadOnlySpan() -> ReadOnlySpan<u8> {
+        this.EnsureOpen();
+        return new ReadOnlySpan<u8>(this.buffer, 0usize, this.length);
+    }
+
+    pub fn Clear() -> void {
+        this.EnsureWritable();
+        this.length = 0usize;
+        this.position = 0usize;
+    }
+
+    pub fn Dispose() -> void {
+        if (this.disposed) { return; }
+        if (this.ownsBuffer) { __ioReleaseArray<u8>(this.buffer); }
+        this.disposed = true;
+        this.length = 0usize;
+        this.position = 0usize;
+    }
+}
+
+
+// Endian-aware binary primitives. These operate on spans and do not depend on the host OS.
+struct BinaryPrimitives {
+    priv static fn Require(source: ReadOnlySpan<u8>, count: usize) -> void {
+        if (source.Length < count) { trap("Binary source is too short."); }
+    }
+
+    priv static fn Require(destination: Span<u8>, count: usize) -> void {
+        if (destination.Length < count) { trap("Binary destination is too short."); }
+    }
+
+    pub static fn ReadUInt16LittleEndian(source: ReadOnlySpan<u8>) -> u16 {
+        BinaryPrimitives.Require(source, 2usize);
+        return (source[0usize] as u16) | ((source[1usize] as u16) << 8u16);
+    }
+
+    pub static fn ReadUInt16BigEndian(source: ReadOnlySpan<u8>) -> u16 {
+        var littleEndian: u16 = BinaryPrimitives.ReadUInt16LittleEndian(source);
+        return BitOperations.ByteSwap(littleEndian);
+    }
+
+    pub static fn ReadUInt32LittleEndian(source: ReadOnlySpan<u8>) -> u32 {
+        BinaryPrimitives.Require(source, 4usize);
+        return (source[0usize] as u32)
+            | ((source[1usize] as u32) << 8u32)
+            | ((source[2usize] as u32) << 16u32)
+            | ((source[3usize] as u32) << 24u32);
+    }
+
+    pub static fn ReadUInt32BigEndian(source: ReadOnlySpan<u8>) -> u32 {
+        var littleEndian: u32 = BinaryPrimitives.ReadUInt32LittleEndian(source);
+        return BitOperations.ByteSwap(littleEndian);
+    }
+
+    pub static fn ReadUInt64LittleEndian(source: ReadOnlySpan<u8>) -> u64 {
+        BinaryPrimitives.Require(source, 8usize);
+        var low = BinaryPrimitives.ReadUInt32LittleEndian(source.Slice(0usize, 4usize)) as u64;
+        var high = BinaryPrimitives.ReadUInt32LittleEndian(source.Slice(4usize, 4usize)) as u64;
+        return low | (high << 32u64);
+    }
+
+    pub static fn ReadUInt64BigEndian(source: ReadOnlySpan<u8>) -> u64 {
+        var littleEndian: u64 = BinaryPrimitives.ReadUInt64LittleEndian(source);
+        return BitOperations.ByteSwap(littleEndian);
+    }
+
+    pub static fn WriteUInt16LittleEndian(destination: Span<u8>, value: u16) -> void {
+        BinaryPrimitives.Require(destination, 2usize);
+        destination[0usize] = value as u8;
+        destination[1usize] = (value >> 8u16) as u8;
+    }
+
+    pub static fn WriteUInt16BigEndian(destination: Span<u8>, value: u16) -> void {
+        BinaryPrimitives.WriteUInt16LittleEndian(destination, BitOperations.ByteSwap(value));
+    }
+
+    pub static fn WriteUInt32LittleEndian(destination: Span<u8>, value: u32) -> void {
+        BinaryPrimitives.Require(destination, 4usize);
+        destination[0usize] = value as u8;
+        destination[1usize] = (value >> 8u32) as u8;
+        destination[2usize] = (value >> 16u32) as u8;
+        destination[3usize] = (value >> 24u32) as u8;
+    }
+
+    pub static fn WriteUInt32BigEndian(destination: Span<u8>, value: u32) -> void {
+        BinaryPrimitives.WriteUInt32LittleEndian(destination, BitOperations.ByteSwap(value));
+    }
+
+    pub static fn WriteUInt64LittleEndian(destination: Span<u8>, value: u64) -> void {
+        BinaryPrimitives.Require(destination, 8usize);
+        BinaryPrimitives.WriteUInt32LittleEndian(destination.Slice(0usize, 4usize), value as u32);
+        BinaryPrimitives.WriteUInt32LittleEndian(destination.Slice(4usize, 4usize), (value >> 32u64) as u32);
+    }
+
+    pub static fn WriteUInt64BigEndian(destination: Span<u8>, value: u64) -> void {
+        BinaryPrimitives.WriteUInt64LittleEndian(destination, BitOperations.ByteSwap(value));
+    }
+
+
+    pub static fn ReadInt16LittleEndian(source: ReadOnlySpan<u8>) -> i16 { return BinaryPrimitives.ReadUInt16LittleEndian(source) as i16; }
+    pub static fn ReadInt16BigEndian(source: ReadOnlySpan<u8>) -> i16 { return BinaryPrimitives.ReadUInt16BigEndian(source) as i16; }
+    pub static fn ReadInt32LittleEndian(source: ReadOnlySpan<u8>) -> i32 { return BinaryPrimitives.ReadUInt32LittleEndian(source) as i32; }
+    pub static fn ReadInt32BigEndian(source: ReadOnlySpan<u8>) -> i32 { return BinaryPrimitives.ReadUInt32BigEndian(source) as i32; }
+    pub static fn ReadInt64LittleEndian(source: ReadOnlySpan<u8>) -> i64 { return BinaryPrimitives.ReadUInt64LittleEndian(source) as i64; }
+    pub static fn ReadInt64BigEndian(source: ReadOnlySpan<u8>) -> i64 { return BinaryPrimitives.ReadUInt64BigEndian(source) as i64; }
+    pub static fn WriteInt16LittleEndian(destination: Span<u8>, value: i16) -> void { BinaryPrimitives.WriteUInt16LittleEndian(destination, value as u16); }
+    pub static fn WriteInt16BigEndian(destination: Span<u8>, value: i16) -> void { BinaryPrimitives.WriteUInt16BigEndian(destination, value as u16); }
+    pub static fn WriteInt32LittleEndian(destination: Span<u8>, value: i32) -> void { BinaryPrimitives.WriteUInt32LittleEndian(destination, value as u32); }
+    pub static fn WriteInt32BigEndian(destination: Span<u8>, value: i32) -> void { BinaryPrimitives.WriteUInt32BigEndian(destination, value as u32); }
+    pub static fn WriteInt64LittleEndian(destination: Span<u8>, value: i64) -> void { BinaryPrimitives.WriteUInt64LittleEndian(destination, value as u64); }
+    pub static fn WriteInt64BigEndian(destination: Span<u8>, value: i64) -> void { BinaryPrimitives.WriteUInt64BigEndian(destination, value as u64); }
+}

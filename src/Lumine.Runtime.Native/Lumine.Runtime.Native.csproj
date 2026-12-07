@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<TargetFramework>net10.0</TargetFramework>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		<LangVersion>14.0</LangVersion>
+		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+		<PublishAot>true</PublishAot>
+		<NativeLib Condition="'$(NativeLib)' == ''">Shared</NativeLib>
+		<AssemblyName>lumine_embed</AssemblyName>
+		<RootNamespace>Lumine.Native</RootNamespace>
+		<InvariantGlobalization>true</InvariantGlobalization>
+		<Description>Native C ABI embedding bridge for the Lumine VM.</Description>
+	</PropertyGroup>
+	<ItemGroup>
+		<ProjectReference Include="..\Lumine.Runtime\Lumine.Runtime.csproj" />
+	</ItemGroup>
+</Project>

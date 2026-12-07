@@ -1,0 +1,13 @@
+{
+	"schemaVersion": 1,
+	"name": "NativePlacementExample",
+	"root": "main.cyber",
+	"outputType": "library",
+	"language": "freestanding",
+	"target": {
+		"runtime": "native",
+		"backend": "llvm",
+		"freestanding": true,
+		"triple": "x86_64-unknown-linux-gnu"
+	}
+}

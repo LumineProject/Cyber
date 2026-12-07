@@ -1,0 +1,286 @@
+import "std/system";
+import "std/math";
+
+// Cyber Standard Library — System.Numerics v0.9
+// All executable vector/quaternion/matrix behavior lives here as normal Cyber code.
+
+interface IAdditionOperators<TSelf, TOther, TResult> { static fn Add(left: TSelf, right: TOther) -> TResult; }
+interface IAdditiveIdentity<TSelf, TResult> { static fn AdditiveIdentity() -> TResult; }
+interface IBinaryInteger<TSelf> : IBinaryNumber<TSelf> { }
+interface IBinaryNumber<TSelf> : INumber<TSelf> { }
+interface IBitwiseOperators<TSelf, TOther, TResult> {
+    static fn BitAnd(left: TSelf, right: TOther) -> TResult;
+    static fn BitOr(left: TSelf, right: TOther) -> TResult;
+    static fn BitXor(left: TSelf, right: TOther) -> TResult;
+}
+interface IComparisonOperators<TSelf, TOther, TResult> {
+    static fn LessThan(left: TSelf, right: TOther) -> TResult;
+    static fn LessThanOrEqual(left: TSelf, right: TOther) -> TResult;
+    static fn GreaterThan(left: TSelf, right: TOther) -> TResult;
+    static fn GreaterThanOrEqual(left: TSelf, right: TOther) -> TResult;
+}
+interface IDecrementOperators<TSelf> { static fn Decrement(value: TSelf) -> TSelf; }
+interface IDivisionOperators<TSelf, TOther, TResult> { static fn Divide(left: TSelf, right: TOther) -> TResult; }
+interface IEqualityOperators<TSelf, TOther, TResult> {
+    static fn Equal(left: TSelf, right: TOther) -> TResult;
+    static fn NotEqual(left: TSelf, right: TOther) -> TResult;
+}
+interface IIncrementOperators<TSelf> { static fn Increment(value: TSelf) -> TSelf; }
+interface IMinMaxValue<TSelf> { static fn MinValue() -> TSelf; static fn MaxValue() -> TSelf; }
+interface IModulusOperators<TSelf, TOther, TResult> { static fn Modulus(left: TSelf, right: TOther) -> TResult; }
+interface IMultiplicativeIdentity<TSelf, TResult> { static fn MultiplicativeIdentity() -> TResult; }
+interface IMultiplyOperators<TSelf, TOther, TResult> { static fn Multiply(left: TSelf, right: TOther) -> TResult; }
+interface INumber<TSelf> : INumberBase<TSelf> { }
+interface INumberBase<TSelf> { static fn Zero() -> TSelf; static fn One() -> TSelf; }
+interface IShiftOperators<TSelf, TOther, TResult> {
+    static fn ShiftLeft(value: TSelf, amount: TOther) -> TResult;
+    static fn ShiftRight(value: TSelf, amount: TOther) -> TResult;
+}
+interface ISignedNumber<TSelf> : INumber<TSelf> { static fn NegativeOne() -> TSelf; }
+interface ISubtractionOperators<TSelf, TOther, TResult> { static fn Subtract(left: TSelf, right: TOther) -> TResult; }
+interface IUnaryNegationOperators<TSelf, TResult> { static fn Negate(value: TSelf) -> TResult; }
+interface IUnaryPlusOperators<TSelf, TResult> { static fn Plus(value: TSelf) -> TResult; }
+
+readonly struct Vector2 : IEquatable<Vector2> {
+    priv var x: f32;
+    priv var y: f32;
+
+    new(x: f32, y: f32) { this.x = x; this.y = y; }
+
+    pub prop X: f32 => this.x;
+    pub prop Y: f32 => this.y;
+
+    pub static fn Zero() -> Vector2 { return new Vector2(0.0f32, 0.0f32); }
+    pub static fn One() -> Vector2 { return new Vector2(1.0f32, 1.0f32); }
+    pub static fn UnitX() -> Vector2 { return new Vector2(1.0f32, 0.0f32); }
+    pub static fn UnitY() -> Vector2 { return new Vector2(0.0f32, 1.0f32); }
+
+    pub fn LengthSquared() -> f32 { return this.x * this.x + this.y * this.y; }
+    pub fn Length() -> f32 { return Math.Sqrt(this.LengthSquared() as f64) as f32; }
+    pub fn Normalize() -> Vector2 {
+        var length = this.Length();
+        if (length == 0.0f32) { return Vector2.Zero(); }
+        return this.Scale(1.0f32 / length);
+    }
+    pub fn Add(other: Vector2) -> Vector2 { return new Vector2(this.x + other.x, this.y + other.y); }
+    pub fn Subtract(other: Vector2) -> Vector2 { return new Vector2(this.x - other.x, this.y - other.y); }
+    pub fn Scale(value: f32) -> Vector2 { return new Vector2(this.x * value, this.y * value); }
+    pub fn Dot(other: Vector2) -> f32 { return this.x * other.x + this.y * other.y; }
+    pub fn DistanceSquared(other: Vector2) -> f32 { return this.Subtract(other).LengthSquared(); }
+    pub fn Distance(other: Vector2) -> f32 { return this.Subtract(other).Length(); }
+    pub fn Equals(other: Vector2) -> bool { return this.x == other.x && this.y == other.y; }
+    pub oper +(other: Vector2) -> Vector2 => this.Add(other);
+    pub oper -(other: Vector2) -> Vector2 => this.Subtract(other);
+    pub oper *(value: f32) -> Vector2 => this.Scale(value);
+    pub oper ==(other: Vector2) -> bool => this.Equals(other);
+    pub oper !=(other: Vector2) -> bool => !this.Equals(other);
+    pub static fn Lerp(a: Vector2, b: Vector2, t: f32) -> Vector2 {
+        return new Vector2(Math.Lerp(a.x, b.x, t), Math.Lerp(a.y, b.y, t));
+    }
+}
+
+readonly struct Vector3 : IEquatable<Vector3> {
+    priv var x: f32;
+    priv var y: f32;
+    priv var z: f32;
+
+    new(x: f32, y: f32, z: f32) { this.x = x; this.y = y; this.z = z; }
+
+    pub prop X: f32 => this.x;
+    pub prop Y: f32 => this.y;
+    pub prop Z: f32 => this.z;
+
+    pub static fn Zero() -> Vector3 { return new Vector3(0.0f32, 0.0f32, 0.0f32); }
+    pub static fn One() -> Vector3 { return new Vector3(1.0f32, 1.0f32, 1.0f32); }
+    pub static fn UnitX() -> Vector3 { return new Vector3(1.0f32, 0.0f32, 0.0f32); }
+    pub static fn UnitY() -> Vector3 { return new Vector3(0.0f32, 1.0f32, 0.0f32); }
+    pub static fn UnitZ() -> Vector3 { return new Vector3(0.0f32, 0.0f32, 1.0f32); }
+
+    pub fn LengthSquared() -> f32 { return this.x * this.x + this.y * this.y + this.z * this.z; }
+    pub fn Length() -> f32 { return Math.Sqrt(this.LengthSquared() as f64) as f32; }
+    pub fn Normalize() -> Vector3 {
+        var length = this.Length();
+        if (length == 0.0f32) { return Vector3.Zero(); }
+        return this.Scale(1.0f32 / length);
+    }
+    pub fn Add(other: Vector3) -> Vector3 { return new Vector3(this.x + other.x, this.y + other.y, this.z + other.z); }
+    pub fn Subtract(other: Vector3) -> Vector3 { return new Vector3(this.x - other.x, this.y - other.y, this.z - other.z); }
+    pub fn Scale(value: f32) -> Vector3 { return new Vector3(this.x * value, this.y * value, this.z * value); }
+    pub fn Dot(other: Vector3) -> f32 { return this.x * other.x + this.y * other.y + this.z * other.z; }
+    pub fn Cross(other: Vector3) -> Vector3 {
+        return new Vector3(
+            this.y * other.z - this.z * other.y,
+            this.z * other.x - this.x * other.z,
+            this.x * other.y - this.y * other.x);
+    }
+    pub fn DistanceSquared(other: Vector3) -> f32 { return this.Subtract(other).LengthSquared(); }
+    pub fn Distance(other: Vector3) -> f32 { return this.Subtract(other).Length(); }
+    pub fn Equals(other: Vector3) -> bool { return this.x == other.x && this.y == other.y && this.z == other.z; }
+    pub oper +(other: Vector3) -> Vector3 => this.Add(other);
+    pub oper -(other: Vector3) -> Vector3 => this.Subtract(other);
+    pub oper *(value: f32) -> Vector3 => this.Scale(value);
+    pub oper ==(other: Vector3) -> bool => this.Equals(other);
+    pub oper !=(other: Vector3) -> bool => !this.Equals(other);
+    pub static fn Lerp(a: Vector3, b: Vector3, t: f32) -> Vector3 {
+        return new Vector3(Math.Lerp(a.x, b.x, t), Math.Lerp(a.y, b.y, t), Math.Lerp(a.z, b.z, t));
+    }
+}
+
+readonly struct Vector4 : IEquatable<Vector4> {
+    priv var x: f32;
+    priv var y: f32;
+    priv var z: f32;
+    priv var w: f32;
+
+    new(x: f32, y: f32, z: f32, w: f32) { this.x = x; this.y = y; this.z = z; this.w = w; }
+
+    pub prop X: f32 => this.x;
+    pub prop Y: f32 => this.y;
+    pub prop Z: f32 => this.z;
+    pub prop W: f32 => this.w;
+
+    pub static fn Zero() -> Vector4 { return new Vector4(0.0f32, 0.0f32, 0.0f32, 0.0f32); }
+    pub static fn One() -> Vector4 { return new Vector4(1.0f32, 1.0f32, 1.0f32, 1.0f32); }
+
+    pub fn LengthSquared() -> f32 { return this.x * this.x + this.y * this.y + this.z * this.z + this.w * this.w; }
+    pub fn Length() -> f32 { return Math.Sqrt(this.LengthSquared() as f64) as f32; }
+    pub fn Normalize() -> Vector4 {
+        var length = this.Length();
+        if (length == 0.0f32) { return Vector4.Zero(); }
+        return this.Scale(1.0f32 / length);
+    }
+    pub fn Add(other: Vector4) -> Vector4 { return new Vector4(this.x + other.x, this.y + other.y, this.z + other.z, this.w + other.w); }
+    pub fn Subtract(other: Vector4) -> Vector4 { return new Vector4(this.x - other.x, this.y - other.y, this.z - other.z, this.w - other.w); }
+    pub fn Scale(value: f32) -> Vector4 { return new Vector4(this.x * value, this.y * value, this.z * value, this.w * value); }
+    pub fn Dot(other: Vector4) -> f32 { return this.x * other.x + this.y * other.y + this.z * other.z + this.w * other.w; }
+    pub fn Equals(other: Vector4) -> bool { return this.x == other.x && this.y == other.y && this.z == other.z && this.w == other.w; }
+    pub oper +(other: Vector4) -> Vector4 => this.Add(other);
+    pub oper -(other: Vector4) -> Vector4 => this.Subtract(other);
+    pub oper *(value: f32) -> Vector4 => this.Scale(value);
+    pub oper ==(other: Vector4) -> bool => this.Equals(other);
+    pub oper !=(other: Vector4) -> bool => !this.Equals(other);
+}
+
+readonly struct Quaternion : IEquatable<Quaternion> {
+    priv var x: f32;
+    priv var y: f32;
+    priv var z: f32;
+    priv var w: f32;
+
+    new(x: f32, y: f32, z: f32, w: f32) { this.x = x; this.y = y; this.z = z; this.w = w; }
+
+    pub prop X: f32 => this.x;
+    pub prop Y: f32 => this.y;
+    pub prop Z: f32 => this.z;
+    pub prop W: f32 => this.w;
+
+    pub static fn Identity() -> Quaternion { return new Quaternion(0.0f32, 0.0f32, 0.0f32, 1.0f32); }
+    pub fn LengthSquared() -> f32 { return this.x * this.x + this.y * this.y + this.z * this.z + this.w * this.w; }
+    pub fn Length() -> f32 { return Math.Sqrt(this.LengthSquared() as f64) as f32; }
+    pub fn Normalize() -> Quaternion {
+        var length = this.Length();
+        if (length == 0.0f32) { return Quaternion.Identity(); }
+        var inv = 1.0f32 / length;
+        return new Quaternion(this.x * inv, this.y * inv, this.z * inv, this.w * inv);
+    }
+    pub fn Conjugate() -> Quaternion { return new Quaternion(0.0f32 - this.x, 0.0f32 - this.y, 0.0f32 - this.z, this.w); }
+    pub fn Multiply(other: Quaternion) -> Quaternion {
+        return new Quaternion(
+            this.w * other.x + this.x * other.w + this.y * other.z - this.z * other.y,
+            this.w * other.y - this.x * other.z + this.y * other.w + this.z * other.x,
+            this.w * other.z + this.x * other.y - this.y * other.x + this.z * other.w,
+            this.w * other.w - this.x * other.x - this.y * other.y - this.z * other.z);
+    }
+    pub fn Equals(other: Quaternion) -> bool {
+        return this.x == other.x && this.y == other.y && this.z == other.z && this.w == other.w;
+    }
+    pub oper *(other: Quaternion) -> Quaternion => this.Multiply(other);
+    pub oper ==(other: Quaternion) -> bool => this.Equals(other);
+    pub oper !=(other: Quaternion) -> bool => !this.Equals(other);
+}
+
+readonly struct Matrix4x4 : IEquatable<Matrix4x4> {
+    priv var m11: f32; priv var m12: f32; priv var m13: f32; priv var m14: f32;
+    priv var m21: f32; priv var m22: f32; priv var m23: f32; priv var m24: f32;
+    priv var m31: f32; priv var m32: f32; priv var m33: f32; priv var m34: f32;
+    priv var m41: f32; priv var m42: f32; priv var m43: f32; priv var m44: f32;
+
+    new(
+        m11: f32, m12: f32, m13: f32, m14: f32,
+        m21: f32, m22: f32, m23: f32, m24: f32,
+        m31: f32, m32: f32, m33: f32, m34: f32,
+        m41: f32, m42: f32, m43: f32, m44: f32) {
+        this.m11=m11; this.m12=m12; this.m13=m13; this.m14=m14;
+        this.m21=m21; this.m22=m22; this.m23=m23; this.m24=m24;
+        this.m31=m31; this.m32=m32; this.m33=m33; this.m34=m34;
+        this.m41=m41; this.m42=m42; this.m43=m43; this.m44=m44;
+    }
+
+    pub static fn Identity() -> Matrix4x4 {
+        return new Matrix4x4(
+            1.0f32,0.0f32,0.0f32,0.0f32,
+            0.0f32,1.0f32,0.0f32,0.0f32,
+            0.0f32,0.0f32,1.0f32,0.0f32,
+            0.0f32,0.0f32,0.0f32,1.0f32);
+    }
+
+    pub static fn CreateTranslation(x: f32, y: f32, z: f32) -> Matrix4x4 {
+        return new Matrix4x4(
+            1.0f32,0.0f32,0.0f32,0.0f32,
+            0.0f32,1.0f32,0.0f32,0.0f32,
+            0.0f32,0.0f32,1.0f32,0.0f32,
+            x,y,z,1.0f32);
+    }
+
+    pub fn Multiply(b: Matrix4x4) -> Matrix4x4 {
+        return new Matrix4x4(
+            this.m11*b.m11+this.m12*b.m21+this.m13*b.m31+this.m14*b.m41,
+            this.m11*b.m12+this.m12*b.m22+this.m13*b.m32+this.m14*b.m42,
+            this.m11*b.m13+this.m12*b.m23+this.m13*b.m33+this.m14*b.m43,
+            this.m11*b.m14+this.m12*b.m24+this.m13*b.m34+this.m14*b.m44,
+            this.m21*b.m11+this.m22*b.m21+this.m23*b.m31+this.m24*b.m41,
+            this.m21*b.m12+this.m22*b.m22+this.m23*b.m32+this.m24*b.m42,
+            this.m21*b.m13+this.m22*b.m23+this.m23*b.m33+this.m24*b.m43,
+            this.m21*b.m14+this.m22*b.m24+this.m23*b.m34+this.m24*b.m44,
+            this.m31*b.m11+this.m32*b.m21+this.m33*b.m31+this.m34*b.m41,
+            this.m31*b.m12+this.m32*b.m22+this.m33*b.m32+this.m34*b.m42,
+            this.m31*b.m13+this.m32*b.m23+this.m33*b.m33+this.m34*b.m43,
+            this.m31*b.m14+this.m32*b.m24+this.m33*b.m34+this.m34*b.m44,
+            this.m41*b.m11+this.m42*b.m21+this.m43*b.m31+this.m44*b.m41,
+            this.m41*b.m12+this.m42*b.m22+this.m43*b.m32+this.m44*b.m42,
+            this.m41*b.m13+this.m42*b.m23+this.m43*b.m33+this.m44*b.m43,
+            this.m41*b.m14+this.m42*b.m24+this.m43*b.m34+this.m44*b.m44);
+    }
+
+    pub fn Equals(other: Matrix4x4) -> bool {
+        return this.m11==other.m11 && this.m12==other.m12 && this.m13==other.m13 && this.m14==other.m14
+            && this.m21==other.m21 && this.m22==other.m22 && this.m23==other.m23 && this.m24==other.m24
+            && this.m31==other.m31 && this.m32==other.m32 && this.m33==other.m33 && this.m34==other.m34
+            && this.m41==other.m41 && this.m42==other.m42 && this.m43==other.m43 && this.m44==other.m44;
+    }
+    pub oper *(other: Matrix4x4) -> Matrix4x4 => this.Multiply(other);
+    pub oper ==(other: Matrix4x4) -> bool => this.Equals(other);
+    pub oper !=(other: Matrix4x4) -> bool => !this.Equals(other);
+}
+
+readonly struct Plane : IEquatable<Plane> {
+    priv var normal: Vector3;
+    priv var d: f32;
+
+    new(normal: Vector3, d: f32) { this.normal = normal; this.d = d; }
+
+    pub prop Normal: Vector3 => this.normal;
+    pub prop D: f32 => this.d;
+
+    pub fn Normalize() -> Plane {
+        var length = this.normal.Length();
+        if (length == 0.0f32) { return this; }
+        var inv = 1.0f32 / length;
+        return new Plane(this.normal.Scale(inv), this.d * inv);
+    }
+
+    pub fn DotCoordinate(point: Vector3) -> f32 { return this.normal.Dot(point) + this.d; }
+    pub fn Equals(other: Plane) -> bool { return this.normal.Equals(other.normal) && this.d == other.d; }
+    pub oper ==(other: Plane) -> bool => this.Equals(other);
+    pub oper !=(other: Plane) -> bool => !this.Equals(other);
+}

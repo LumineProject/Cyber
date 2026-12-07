@@ -1,0 +1,3 @@
+fn main() -> i32 { return (7 + 7) * 3; }
+
+/* additional diagnostic data */

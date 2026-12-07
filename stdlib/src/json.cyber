@@ -1,0 +1,445 @@
+import "std/system";
+import "std/string";
+import "std/text";
+import "std/collections";
+
+// Cyber Standard Library — UTF-8 JSON DOM/parser/writer v0.11.
+// Numbers are stored as their validated JSON lexical representation so parsing is lossless
+// and independent from floating-point conversion policy.
+enum JsonKind { Null, Boolean, Number, String, Array, Object }
+
+class JsonValue {
+	priv var kind:JsonKind;
+	priv var booleanValue:bool;
+	priv var textValue:string8;
+	priv var items:List<JsonValue>;
+	priv var names:List<string8>;
+
+	new(kind:JsonKind,booleanValue:bool,textValue:string8){
+		this.kind=kind;
+		this.booleanValue=booleanValue;
+		this.textValue=textValue;
+		this.items=new List<JsonValue>();
+		this.names=new List<string8>();
+	}
+
+	finally {
+		delete this.items;
+		delete this.names;
+	}
+
+	priv static fn ValidateNumber(raw:string8)->void{
+		var s=raw.AsSpan();
+		if(s.Length==0usize){trap("JSON number cannot be empty.");}var index:usize=0usize;
+		if(s[index]==45u8) {
+			index+=1usize;
+			if(index>=s.Length) {
+				trap("Invalid JSON number.");
+			}
+		}
+		if(s[index]==48u8) {
+			index+=1usize;
+			if(index<s.Length&&s[index]>=48u8&&s[index]<=57u8) {
+				trap("JSON number cannot contain a leading zero.");
+			}
+		} else {
+			if(s[index]<49u8||s[index]>57u8) {
+				trap("Invalid JSON number.");}while(index<s.Length&&s[index]>=48u8&&s[index]<=57u8){index+=1usize;
+			}
+		}
+		if(index<s.Length&&s[index]==46u8) {
+			index+=1usize;
+			var fraction=index;
+			while(index<s.Length&&s[index]>=48u8&&s[index]<=57u8) {
+				index+=1usize;}if(index==fraction){trap("JSON fraction requires digits.");
+			}
+		}
+		if(index<s.Length&&(s[index]==101u8||s[index]==69u8)) {
+			index+=1usize;
+			if(index<s.Length&&(s[index]==43u8||s[index]==45u8)){index+=1usize;}var exponent=index;
+			while(index<s.Length&&s[index]>=48u8&&s[index]<=57u8) {
+				index+=1usize;}if(index==exponent){trap("JSON exponent requires digits.");
+			}
+		}
+		if(index!=s.Length) {
+			trap("Invalid trailing data in JSON number.");
+		}
+	}
+
+	pub static fn Null()->JsonValue {
+		return new JsonValue(.Null,false,string8.Empty());
+	}
+	pub static fn Boolean(value:bool)->JsonValue {
+		return new JsonValue(.Boolean,value,string8.Empty());
+	}
+	pub static fn Number(raw:string8)->JsonValue {
+		JsonValue.ValidateNumber(raw);
+		return new JsonValue(.Number,false,raw);
+	}
+	pub static fn String(value:string8)->JsonValue {
+		return new JsonValue(.String,false,value);
+	}
+	pub static fn Array()->JsonValue {
+		return new JsonValue(.Array,false,string8.Empty());
+	}
+	pub static fn Object()->JsonValue {
+		return new JsonValue(.Object,false,string8.Empty());
+	}
+
+	pub prop Kind:JsonKind=>this.kind;
+	pub prop Count:i32=>this.kind==.Array||this.kind==.Object?this.items.Count:0i32;
+	pub fn AsBoolean()->bool {
+		if(this.kind!=.Boolean){trap("JSON value is not a boolean.");}return this.booleanValue;
+	}
+	pub fn AsString()->string8 {
+		if(this.kind!=.String){trap("JSON value is not a string.");}return this.textValue;
+	}
+	pub fn NumberText()->string8 {
+		if(this.kind!=.Number){trap("JSON value is not a number.");}return this.textValue;
+	}
+	pub fn Get(index:i32)->JsonValue {
+		if(this.kind!=.Array&&this.kind!=.Object){trap("JSON value is not a container.");}return this.items.Get(index);
+	}
+	pub fn PropertyName(index:i32)->string8 {
+		if(this.kind!=.Object){trap("JSON value is not an object.");}return this.names.Get(index);
+	}
+
+	pub fn Add(value:JsonValue)->void {
+		if(this.kind!=.Array){trap("JSON value is not an array.");}this.items.Add(value);
+	}
+	pub fn Add(name:string8,value:JsonValue)->void {
+		if(this.kind!=.Object){trap("JSON value is not an object.");}this.names.Add(name);
+		this.items.Add(value);
+	}
+
+	pub fn TryGetProperty(name:string8,out value:JsonValue)->bool{
+		if(this.kind!=.Object) {
+			value=JsonValue.Null();
+			return false;
+		}
+		var i:i32=0i32;
+		while(i<this.names.Count) {
+			if(this.names.Get(i).SequenceEqual(name)){value=this.items.Get(i);return true;}i+=1i32;
+		}
+		value=JsonValue.Null();
+		return false;
+	}
+}
+
+class JsonParser {
+	priv var source:string8;
+	priv var index:usize;
+	priv var depth:i32;
+
+	new(source:string8) {
+		this.source=source;
+		this.index=0usize;
+		this.depth=0i32;
+	}
+
+	priv fn SkipWhitespace()->void{
+		while(this.index<this.source.Length) {
+			var c=this.source.AsSpan()[this.index];
+			if(c!=32u8&&c!=9u8&&c!=10u8&&c!=13u8){return;}this.index+=1usize;
+		}
+	}
+	priv fn Peek()->u8 {
+		if(this.index>=this.source.Length){trap("Unexpected end of JSON input.");}return this.source.AsSpan()[this.index];
+	}
+	priv fn Take()->u8 {
+		var c=this.Peek();
+		this.index+=1usize;
+		return c;
+	}
+	priv fn Expect(value:u8)->void {
+		if(this.Take()!=value) {
+			trap("Unexpected JSON token.");
+		}
+	}
+
+	priv fn MatchAscii(start:usize,a:u8,b:u8,c:u8)->bool{
+		if(start+3usize>this.source.Length){return false;}var s=this.source.AsSpan();
+		return s[start]==a&&s[start+1usize]==b&&s[start+2usize]==c;
+	}
+	priv fn ParseLiteral()->JsonValue{
+		var start=this.index;
+		var first=this.Take();
+		var s=this.source.AsSpan();
+		if(first==110u8) {
+			if(start+4usize>this.source.Length||s[start+1usize]!=117u8||s[start+2usize]!=108u8||s[start+3usize]!=108u8){trap("Invalid JSON literal.");}this.index=start+4usize;
+			return JsonValue.Null();
+		}
+		if(first==116u8) {
+			if(start+4usize>this.source.Length||s[start+1usize]!=114u8||s[start+2usize]!=117u8||s[start+3usize]!=101u8){trap("Invalid JSON literal.");}this.index=start+4usize;
+			return JsonValue.Boolean(true);
+		}
+		if(first==102u8) {
+			if(start+5usize>this.source.Length||s[start+1usize]!=97u8||s[start+2usize]!=108u8||s[start+3usize]!=115u8||s[start+4usize]!=101u8){trap("Invalid JSON literal.");}this.index=start+5usize;
+			return JsonValue.Boolean(false);
+		}
+		trap("Invalid JSON literal.");
+		return JsonValue.Null();
+	}
+
+	priv static pure fn Hex(value:u8)->i32{
+		if(value>=48u8&&value<=57u8) {
+			return (value-48u8) as i32;
+		}
+		if(value>=65u8&&value<=70u8) {
+			return (value-65u8+10u8) as i32;
+		}
+		if(value>=97u8&&value<=102u8){return (value-97u8+10u8) as i32;}return -1i32;
+	}
+	priv fn ReadHex4()->u32{
+		if(this.index+4usize>this.source.Length) {
+			trap("Incomplete JSON Unicode escape.");
+		}
+		var result:u32=0u32;
+		var i:usize=0usize;
+		while(i<4usize){var digit=JsonParser.Hex(this.source.AsSpan()[this.index+i]);if(digit<0i32){trap("Invalid JSON Unicode escape.");}result=(result<<4u32)|(digit as! u32);i+=1usize;}this.index+=4usize;
+		return result;
+	}
+
+	priv fn ParseString()->string8{
+		this.Expect(34u8);
+		var builder=new StringBuilder8();
+		while(this.index<this.source.Length){
+			var c=this.Take();
+			if(c==34u8) {
+				return builder.ToString();
+			}
+			if(c<32u8) {
+				trap("Control character in JSON string.");
+			}
+			if(c!=92u8) {
+				builder.Append(c);
+				continue;
+			}
+			if(this.index>=this.source.Length){trap("Incomplete JSON escape.");}var e=this.Take();
+			if(e==34u8||e==92u8||e==47u8) {
+				builder.Append(e);
+				continue;
+			}
+			if(e==98u8) {
+				builder.Append(8u8);
+				continue;}if(e==102u8){builder.Append(12u8);
+				continue;}if(e==110u8){builder.Append(10u8);
+				continue;}if(e==114u8){builder.Append(13u8);
+				continue;}if(e==116u8){builder.Append(9u8);
+				continue;
+			}
+			if(e!=117u8) {
+				trap("Invalid JSON escape.");
+			}
+			var cp=this.ReadHex4();
+			if(cp>=0xD800u32&&cp<=0xDBFFu32){
+				if(this.index+2usize>this.source.Length||this.source.AsSpan()[this.index]!=92u8||this.source.AsSpan()[this.index+1usize]!=117u8) {
+					trap("JSON high surrogate must be followed by a low surrogate.");
+				}
+				this.index+=2usize;
+				var low=this.ReadHex4();
+				if(low<0xDC00u32||low>0xDFFFu32) {
+					trap("Invalid JSON low surrogate.");
+				}
+				cp=0x10000u32+((cp-0xD800u32)<<10u32)+(low-0xDC00u32);
+			}else if(cp>=0xDC00u32&&cp<=0xDFFFu32) {
+				trap("Unexpected JSON low surrogate.");
+			}
+			builder.AppendRune(new Rune(cp));
+		}
+		trap("Unterminated JSON string.");
+		return string8.Empty();
+	}
+
+	priv fn ParseNumber()->JsonValue{
+		var start=this.index;
+		var s=this.source.AsSpan();
+		if(s[this.index]==45u8) {
+			this.index+=1usize;
+			if(this.index>=s.Length) {
+				trap("Invalid JSON number.");
+			}
+		}
+		if(s[this.index]==48u8) {
+			this.index+=1usize;
+			if(this.index<s.Length&&s[this.index]>=48u8&&s[this.index]<=57u8) {
+				trap("JSON number cannot contain a leading zero.");
+			}
+		} else {
+			if(s[this.index]<49u8||s[this.index]>57u8) {
+				trap("Invalid JSON number.");}while(this.index<s.Length&&s[this.index]>=48u8&&s[this.index]<=57u8){this.index+=1usize;
+			}
+		}
+		if(this.index<s.Length&&s[this.index]==46u8) {
+			this.index+=1usize;
+			var fraction=this.index;
+			while(this.index<s.Length&&s[this.index]>=48u8&&s[this.index]<=57u8) {
+				this.index+=1usize;}if(this.index==fraction){trap("JSON fraction requires digits.");
+			}
+		}
+		if(this.index<s.Length&&(s[this.index]==101u8||s[this.index]==69u8)){
+			this.index+=1usize;
+			if(this.index<s.Length&&(s[this.index]==43u8||s[this.index]==45u8)) {
+				this.index+=1usize;
+			}
+			var exponent=this.index;
+			while(this.index<s.Length&&s[this.index]>=48u8&&s[this.index]<=57u8) {
+				this.index+=1usize;}if(this.index==exponent){trap("JSON exponent requires digits.");
+			}
+		}
+		return JsonValue.Number(this.source.Substring(start,this.index-start));
+	}
+
+	priv fn ParseArray()->JsonValue{
+		this.Expect(91u8);
+		var result=JsonValue.Array();
+		this.SkipWhitespace();
+		if(this.index<this.source.Length&&this.Peek()==93u8) {
+			this.index+=1usize;
+			return result;
+		}
+		while(true) {
+			result.Add(this.ParseValue());
+			this.SkipWhitespace();
+			var next=this.Take();
+			if(next==93u8){return result;}if(next!=44u8){trap("Expected ',' or ']' in JSON array.");}this.SkipWhitespace();
+		}
+		return result;
+	}
+	priv fn ParseObject()->JsonValue{
+		this.Expect(123u8);
+		var result=JsonValue.Object();
+		this.SkipWhitespace();
+		if(this.index<this.source.Length&&this.Peek()==125u8) {
+			this.index+=1usize;
+			return result;
+		}
+		while(true) {
+			if(this.Peek()!=34u8){trap("JSON object property name must be a string.");}var name=this.ParseString();
+			this.SkipWhitespace();
+			this.Expect(58u8);
+			this.SkipWhitespace();
+			result.Add(name,this.ParseValue());
+			this.SkipWhitespace();
+			var next=this.Take();
+			if(next==125u8){return result;}if(next!=44u8){trap("Expected ',' or '}' in JSON object.");}this.SkipWhitespace();
+		}
+		return result;
+	}
+
+	priv fn ParseValueCore()->JsonValue{
+		this.SkipWhitespace();
+		var c=this.Peek();
+		if(c==34u8) {
+			return JsonValue.String(this.ParseString());}if(c==91u8){return this.ParseArray();}if(c==123u8){return this.ParseObject();
+		}
+		if(c==110u8||c==116u8||c==102u8) {
+			return this.ParseLiteral();}if(c==45u8||(c>=48u8&&c<=57u8)){return this.ParseNumber();
+		}
+		trap("Unexpected JSON token.");
+		return JsonValue.Null();
+	}
+	fn ParseValue()->JsonValue{
+		if(this.depth>=256i32) {
+			trap("JSON nesting depth exceeds 256 levels.");
+		}
+		this.depth+=1i32;
+		var value=this.ParseValueCore();
+		this.depth-=1i32;
+		return value;
+	}
+
+	pub fn ParseDocument()->JsonValue {
+		var value=this.ParseValue();
+		this.SkipWhitespace();
+		if(this.index!=this.source.Length){trap("Trailing data after JSON document.");}return value;
+	}
+}
+
+struct Json {
+	pub static fn Parse(source:string8)->JsonValue {
+		if(!Utf8.IsValid(source.AsSpan())){trap("JSON source is not valid UTF-8.");}var parser=new JsonParser(source);
+		return parser.ParseDocument();
+	}
+
+	priv static fn WriteHex4(builder:StringBuilder8,value:u32)->void{
+		var shift:i32=12i32;
+		while(shift>=0i32) {
+			var digit=((value>>(shift as! u32))&15u32) as! u8;
+			builder.Append(digit<10u8?48u8+digit:65u8+(digit-10u8));
+			shift-=4i32;
+		}
+	}
+	priv static fn WriteEscaped(builder:StringBuilder8,value:string8)->void{
+		builder.Append(34u8);
+		var index:usize=0usize;
+		var span=value.AsSpan();
+		while(index<span.Length){var c=span[index];if(c==34u8||c==92u8){builder.Append(92u8);builder.Append(c);index+=1usize;continue;}
+			if(c==8u8) {
+				builder.Append(92u8);
+				builder.Append(98u8);
+				index+=1usize;
+				continue;}if(c==12u8){builder.Append(92u8);
+				builder.Append(102u8);
+				index+=1usize;
+				continue;
+			}
+			if(c==10u8) {
+				builder.Append(92u8);
+				builder.Append(110u8);
+				index+=1usize;
+				continue;}if(c==13u8){builder.Append(92u8);
+				builder.Append(114u8);
+				index+=1usize;
+				continue;}if(c==9u8){builder.Append(92u8);
+				builder.Append(116u8);
+				index+=1usize;
+				continue;
+			}
+			if(c<32u8) {
+				builder.Append(92u8);
+				builder.Append(117u8);
+				Json.WriteHex4(builder,c as u32);
+				index+=1usize;
+				continue;
+			}
+			var rune=new Rune(0u32);
+			var before=index;
+			if(!Utf8.TryDecodeNext(span,ref index,out rune)){trap("JSON string contains invalid UTF-8.");}builder.Append(span.Slice(before,index-before));
+		}builder.Append(34u8);
+	}
+	priv static fn WriteValue(builder:StringBuilder8,value:JsonValue,depth:i32)->void{
+		if(depth>=256i32) {
+			trap("JSON nesting depth exceeds 256 levels.");
+		}
+		if(value.Kind==.Null) {
+			builder.Append(110u8);
+			builder.Append(117u8);
+			builder.Append(108u8);
+			builder.Append(108u8);
+			return;
+		}
+		if(value.Kind==.Boolean) {
+			if(value.AsBoolean()){builder.Append(116u8);builder.Append(114u8);builder.Append(117u8);builder.Append(101u8);}else{builder.Append(102u8);builder.Append(97u8);builder.Append(108u8);builder.Append(115u8);builder.Append(101u8);}return;
+		}
+		if(value.Kind==.Number) {
+			builder.Append(value.NumberText());
+			return;}if(value.Kind==.String){Json.WriteEscaped(builder,value.AsString());
+			return;
+		}
+		if(value.Kind==.Array) {
+			builder.Append(91u8);
+			var i:i32=0i32;
+			while(i<value.Count){if(i>0i32){builder.Append(44u8);}Json.WriteValue(builder,value.Get(i),depth+1i32);i+=1i32;}builder.Append(93u8);
+			return;
+		}
+		builder.Append(123u8);
+		var i:i32=0i32;
+		while(i<value.Count){if(i>0i32){builder.Append(44u8);}Json.WriteEscaped(builder,value.PropertyName(i));builder.Append(58u8);Json.WriteValue(builder,value.Get(i),depth+1i32);i+=1i32;}builder.Append(125u8);
+	}
+	pub static fn Stringify(value:JsonValue)->string8 {
+		var builder=new StringBuilder8();
+		Json.WriteValue(builder,value,0i32);
+		return builder.ToString();
+	}
+}

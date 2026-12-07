@@ -1,0 +1,1 @@
+import "./extra" as extra; fn Add(n: i32) -> i32 { return n + 2; } fn main() -> i32 { return Add(3) + extra.Add(3); }

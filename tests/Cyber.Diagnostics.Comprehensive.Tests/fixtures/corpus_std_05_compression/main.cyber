@@ -1,0 +1,96 @@
+import "std/system";
+import "std/io";
+
+// Cyber Standard Library — LZ4 block codec v0.11.
+// This is the raw LZ4 block format, not the .lz4 frame container. It is deterministic,
+// allocation-bounded and suitable for packets, assets and custom file formats.
+struct Lz4Block {
+    pub static pure fn MaxCompressedLength(inputLength:usize)->usize{
+        if(inputLength>((~0usize)-16usize)){trap("LZ4 input is too large.");}
+        var extra=inputLength/255usize;
+        if(inputLength>(~0usize)-extra-16usize){trap("LZ4 size overflow.");}
+        return inputLength+extra+16usize;
+    }
+
+    priv static pure fn Read32(source:ReadOnlySpan<u8>,index:usize)->u32{
+        return (source[index] as u32)|((source[index+1usize] as u32)<<8u32)|((source[index+2usize] as u32)<<16u32)|((source[index+3usize] as u32)<<24u32);
+    }
+    priv static pure fn Hash(value:u32)->usize{return ((value*2654435761u32)>>16u32) as usize;}
+
+    priv static fn WriteLength(destination:Span<u8>,ref output:usize,length:usize)->void{
+        var remaining=length;
+        while(remaining>=255usize){if(output>=destination.Length){trap("LZ4 destination is too small.");}destination[output]=255u8;output+=1usize;remaining-=255usize;}
+        if(output>=destination.Length){trap("LZ4 destination is too small.");}destination[output]=remaining as u8;output+=1usize;
+    }
+
+    pub static fn Compress(source:ReadOnlySpan<u8>)->u8[]{
+        var buffer=new u8[Lz4Block.MaxCompressedLength(source.Length)];
+        var written=Lz4Block.Compress(source,new Span<u8>(buffer));
+        return buffer.SliceCopy(0usize,written);
+    }
+
+    pub static fn Compress(source:ReadOnlySpan<u8>,destination:Span<u8>)->usize{
+        if(source.Length==0usize){return 0usize;}
+        if(source.Length>2147483647usize){trap("LZ4 block exceeds the compressor index range.");}
+        var table=new i32[65536usize];table.Fill(-1i32);
+        var anchor:usize=0usize;var index:usize=0usize;var output:usize=0usize;
+        while(index+4usize<=source.Length){
+            var h=Lz4Block.Hash(Lz4Block.Read32(source,index));var previous=table[h];table[h]=index as i32;
+            if(previous<0i32){index+=1usize;continue;}
+            var matchIndex=previous as usize;
+            if(index-matchIndex>65535usize||Lz4Block.Read32(source,matchIndex)!=Lz4Block.Read32(source,index)){index+=1usize;continue;}
+
+            var literalLength=index-anchor;var tokenIndex=output;
+            if(output>=destination.Length){trap("LZ4 destination is too small.");}destination[output]=0u8;output+=1usize;
+            var literalNibble=literalLength<15usize?literalLength:15usize;
+            destination[tokenIndex]=(literalNibble as u8)<<4u8;
+            if(literalLength>=15usize){Lz4Block.WriteLength(destination,ref output,literalLength-15usize);}
+            if(literalLength>destination.Length-output){trap("LZ4 destination is too small.");}
+            var copy:usize=0usize;while(copy<literalLength){destination[output+copy]=source[anchor+copy];copy+=1usize;}output+=literalLength;
+
+            var offset=index-matchIndex;
+            if(destination.Length-output<2usize){trap("LZ4 destination is too small.");}
+            destination[output]=offset as u8;destination[output+1usize]=(offset>>8usize) as u8;output+=2usize;
+
+            var matchLength:usize=4usize;
+            while(index+matchLength<source.Length&&source[matchIndex+matchLength]==source[index+matchLength]){matchLength+=1usize;}
+            var encoded=matchLength-4usize;var matchNibble=encoded<15usize?encoded:15usize;
+            destination[tokenIndex]|=matchNibble as u8;
+            if(encoded>=15usize){Lz4Block.WriteLength(destination,ref output,encoded-15usize);}
+            index+=matchLength;anchor=index;
+        }
+
+        var tail=source.Length-anchor;var finalToken=output;
+        if(output>=destination.Length){trap("LZ4 destination is too small.");}destination[output]=0u8;output+=1usize;
+        var tailNibble=tail<15usize?tail:15usize;destination[finalToken]=(tailNibble as u8)<<4u8;
+        if(tail>=15usize){Lz4Block.WriteLength(destination,ref output,tail-15usize);}
+        if(tail>destination.Length-output){trap("LZ4 destination is too small.");}
+        var i:usize=0usize;while(i<tail){destination[output+i]=source[anchor+i];i+=1usize;}output+=tail;
+        return output;
+    }
+
+    pub static fn Decompress(source:ReadOnlySpan<u8>,uncompressedLength:usize)->u8[]{
+        var result=new u8[uncompressedLength];var written=Lz4Block.Decompress(source,new Span<u8>(result));
+        if(written!=uncompressedLength){trap("LZ4 decoded length does not match the expected length.");}return result;
+    }
+
+    pub static fn Decompress(source:ReadOnlySpan<u8>,destination:Span<u8>)->usize{
+        var input:usize=0usize;var output:usize=0usize;
+        while(input<source.Length){
+            var token=source[input];input+=1usize;var literalLength=(token>>4u8) as usize;
+            if(literalLength==15usize){var part:usize=255usize;while(part==255usize){if(input>=source.Length){trap("Invalid LZ4 literal length.");}part=source[input] as usize;input+=1usize;if(literalLength>(~0usize)-part){trap("LZ4 length overflow.");}literalLength+=part;}}
+            if(literalLength>source.Length-input||literalLength>destination.Length-output){trap("Invalid LZ4 literal run.");}
+            var i:usize=0usize;while(i<literalLength){destination[output+i]=source[input+i];i+=1usize;}input+=literalLength;output+=literalLength;
+            if(input==source.Length){return output;}
+            if(source.Length-input<2usize){trap("Invalid LZ4 match offset.");}
+            var offset=(source[input] as usize)|((source[input+1usize] as usize)<<8usize);input+=2usize;
+            if(offset==0usize||offset>output){trap("Invalid LZ4 match offset.");}
+            var matchLength=(token&15u8) as usize;
+            if(matchLength==15usize){var part:usize=255usize;while(part==255usize){if(input>=source.Length){trap("Invalid LZ4 match length.");}part=source[input] as usize;input+=1usize;if(matchLength>(~0usize)-part){trap("LZ4 length overflow.");}matchLength+=part;}}
+            if(matchLength>(~0usize)-4usize){trap("LZ4 length overflow.");}matchLength+=4usize;
+            if(matchLength>destination.Length-output){trap("LZ4 output exceeds destination.");}
+            var from=output-offset;i=0usize;while(i<matchLength){destination[output+i]=destination[from+i];i+=1usize;}output+=matchLength;
+        }
+        return output;
+    }
+}

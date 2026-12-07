@@ -1,0 +1,3128 @@
+[
+  {
+    "id": "01_basic_arithmetic",
+    "category": "runtime",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": 42
+  },
+  {
+    "id": "02_contextual_literals",
+    "category": "types",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": 0
+  },
+  {
+    "id": "03_global_array",
+    "category": "globals",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": 9
+  },
+  {
+    "id": "04_packed_layout",
+    "category": "abi",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": 15
+  },
+  {
+    "id": "05_ctfe_queries",
+    "category": "ctfe",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": 15
+  },
+  {
+    "id": "06_loop",
+    "category": "controlflow",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": 45
+  },
+  {
+    "id": "07_checked_safe",
+    "category": "ranges",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": 126
+  },
+  {
+    "id": "08_unchecked_wrap",
+    "category": "ranges",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": -128
+  },
+  {
+    "id": "09_checked_trap",
+    "category": "ranges",
+    "mode": "lumine",
+    "expected": "trap"
+  },
+  {
+    "id": "10_import_local_alias",
+    "category": "modules",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": 13
+  },
+  {
+    "id": "11_global_scalar",
+    "category": "globals",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": 6
+  },
+  {
+    "id": "12_native_atomic",
+    "category": "memory",
+    "mode": "native-library",
+    "expected": "pass",
+    "requiredIr": [
+      "load volatile i32",
+      "store volatile i32",
+      "atomicrmw add",
+      "cmpxchg ptr"
+    ]
+  },
+  {
+    "id": "13_native_section",
+    "category": "abi",
+    "mode": "native-library",
+    "expected": "pass",
+    "requiredIr": [
+      "section",
+      "align 16"
+    ]
+  },
+  {
+    "id": "14_native_data_only",
+    "category": "globals",
+    "mode": "native-library",
+    "expected": "pass",
+    "requiredIr": [
+      "global"
+    ]
+  },
+  {
+    "id": "15_reject_narrow_literal",
+    "category": "negative",
+    "mode": "lumine",
+    "expected": "reject"
+  },
+  {
+    "id": "16_reject_explicit_suffix",
+    "category": "negative",
+    "mode": "lumine",
+    "expected": "reject"
+  },
+  {
+    "id": "17_reject_impure_ctfe",
+    "category": "negative",
+    "mode": "lumine",
+    "expected": "reject",
+    "diagnosticContains": "requires a non-generic"
+  },
+  {
+    "id": "18_reject_recursive_ctfe",
+    "category": "negative",
+    "mode": "lumine",
+    "expected": "reject",
+    "diagnosticContains": "depth exceeded"
+  },
+  {
+    "id": "19_reject_atomic_order",
+    "category": "negative",
+    "mode": "native-library",
+    "expected": "reject",
+    "diagnosticContains": "not valid for Atomic.load"
+  },
+  {
+    "id": "20_reject_alignment",
+    "category": "negative",
+    "mode": "native-library",
+    "expected": "reject",
+    "diagnosticContains": "power of two"
+  },
+  {
+    "id": "21_reject_checked_constant",
+    "category": "negative",
+    "mode": "lumine",
+    "expected": "reject",
+    "diagnosticContains": "checked compile-time arithmetic overflow"
+  },
+  {
+    "id": "22_warning_callee_range",
+    "category": "ranges",
+    "mode": "lumine",
+    "expected": "pass",
+    "expectedValue": 0,
+    "warningCode": "CY2201"
+  },
+  {
+    "id": "23_safe_callee_range",
+    "category": "ranges",
+    "mode": "lumine",
+    "expected": "pass",
+    "expectedValue": 126,
+    "forbidWarningCode": "CY2201"
+  },
+  {
+    "id": "24_lexer_stress",
+    "category": "stress",
+    "mode": "parse",
+    "expected": "pass"
+  },
+  {
+    "id": "25_many_functions",
+    "category": "stress",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": 191
+  },
+  {
+    "id": "26_parser_recovery",
+    "category": "negative",
+    "mode": "parse",
+    "expected": "parse-reject"
+  },
+  {
+    "id": "27_cas_invalid_failure_order",
+    "category": "negative",
+    "mode": "native-library",
+    "expected": "reject",
+    "diagnosticContains": "stronger than"
+  },
+  {
+    "id": "28_unsafe_ctfe",
+    "category": "negative",
+    "mode": "lumine",
+    "expected": "reject",
+    "diagnosticContains": "not permitted during compile-time"
+  },
+  {
+    "id": "29_float_types",
+    "category": "types",
+    "mode": "lumine",
+    "expected": "pass",
+    "expectedValue": 0
+  },
+  {
+    "id": "30_multifile_chain",
+    "category": "modules",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": 23
+  },
+  {
+    "id": "31_generic_alias_collision",
+    "category": "generics",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": 6
+  },
+  {
+    "id": "32_duplicate_signature",
+    "category": "negative",
+    "mode": "lumine",
+    "expected": "reject"
+  },
+  {
+    "id": "33_ir_verifier",
+    "category": "lowir",
+    "mode": "internal",
+    "expected": "pass"
+  },
+  {
+    "id": "corpus_std_01_algorithm",
+    "category": "stdlib-corpus",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Actual stdlib/algorithm.cyber source; syntax-only"
+  },
+  {
+    "id": "corpus_std_02_atomic",
+    "category": "stdlib-corpus",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Actual stdlib/atomic.cyber source; syntax-only"
+  },
+  {
+    "id": "corpus_std_03_bits",
+    "category": "stdlib-corpus",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Actual stdlib/bits.cyber source; syntax-only"
+  },
+  {
+    "id": "corpus_std_04_collections",
+    "category": "stdlib-corpus",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Actual stdlib/collections.cyber source; syntax-only"
+  },
+  {
+    "id": "corpus_std_05_compression",
+    "category": "stdlib-corpus",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Actual stdlib/compression.cyber source; syntax-only"
+  },
+  {
+    "id": "corpus_std_06_console",
+    "category": "stdlib-corpus",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Actual stdlib/console.cyber source; syntax-only"
+  },
+  {
+    "id": "corpus_std_07_core",
+    "category": "stdlib-corpus",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Actual stdlib/core.cyber source; syntax-only"
+  },
+  {
+    "id": "corpus_std_08_crypto",
+    "category": "stdlib-corpus",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Actual stdlib/crypto.cyber source; syntax-only"
+  },
+  {
+    "id": "corpus_std_09_cryptorandom",
+    "category": "stdlib-corpus",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Actual stdlib/cryptorandom.cyber source; syntax-only"
+  },
+  {
+    "id": "corpus_std_10_encoding",
+    "category": "stdlib-corpus",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Actual stdlib/encoding.cyber source; syntax-only"
+  },
+  {
+    "id": "corpus_std_11_environment",
+    "category": "stdlib-corpus",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Actual stdlib/environment.cyber source; syntax-only"
+  },
+  {
+    "id": "corpus_std_12_filesystem",
+    "category": "stdlib-corpus",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Actual stdlib/filesystem.cyber source; syntax-only"
+  },
+  {
+    "id": "corpus_std_13_generators",
+    "category": "stdlib-corpus",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Actual stdlib/generators.cyber source; syntax-only"
+  },
+  {
+    "id": "corpus_std_14_guid",
+    "category": "stdlib-corpus",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Actual stdlib/guid.cyber source; syntax-only"
+  },
+  {
+    "id": "corpus_std_15_hashing",
+    "category": "stdlib-corpus",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Actual stdlib/hashing.cyber source; syntax-only"
+  },
+  {
+    "id": "corpus_std_16_io",
+    "category": "stdlib-corpus",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Actual stdlib/io.cyber source; syntax-only"
+  },
+  {
+    "id": "corpus_std_17_json",
+    "category": "stdlib-corpus",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Actual stdlib/json.cyber source; syntax-only"
+  },
+  {
+    "id": "corpus_std_18_math",
+    "category": "stdlib-corpus",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Actual stdlib/math.cyber source; syntax-only"
+  },
+  {
+    "id": "corpus_std_19_memory",
+    "category": "stdlib-corpus",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Actual stdlib/memory.cyber source; syntax-only"
+  },
+  {
+    "id": "corpus_std_20_network",
+    "category": "stdlib-corpus",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Actual stdlib/network.cyber source; syntax-only"
+  },
+  {
+    "id": "corpus_std_21_numerics",
+    "category": "stdlib-corpus",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Actual stdlib/numerics.cyber source; syntax-only"
+  },
+  {
+    "id": "corpus_std_22_path",
+    "category": "stdlib-corpus",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Actual stdlib/path.cyber source; syntax-only"
+  },
+  {
+    "id": "corpus_std_23_random",
+    "category": "stdlib-corpus",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Actual stdlib/random.cyber source; syntax-only"
+  },
+  {
+    "id": "corpus_std_24_serialization",
+    "category": "stdlib-corpus",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Actual stdlib/serialization.cyber source; syntax-only"
+  },
+  {
+    "id": "corpus_std_25_string",
+    "category": "stdlib-corpus",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Actual stdlib/string.cyber source; syntax-only"
+  },
+  {
+    "id": "corpus_std_26_system",
+    "category": "stdlib-corpus",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Actual stdlib/system.cyber source; syntax-only"
+  },
+  {
+    "id": "corpus_std_27_text",
+    "category": "stdlib-corpus",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Actual stdlib/text.cyber source; syntax-only"
+  },
+  {
+    "id": "corpus_std_28_time",
+    "category": "stdlib-corpus",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Actual stdlib/time.cyber source; syntax-only"
+  },
+  {
+    "id": "corpus_std_29_uri",
+    "category": "stdlib-corpus",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Actual stdlib/uri.cyber source; syntax-only"
+  },
+  {
+    "id": "corpus_example_01",
+    "category": "example-corpus",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Actual example: examples/android/ui-demo/src/main.cyber"
+  },
+  {
+    "id": "corpus_example_02",
+    "category": "example-corpus",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Actual example: examples/backend-plugin/main.cyber"
+  },
+  {
+    "id": "corpus_example_03",
+    "category": "example-corpus",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Actual example: examples/freestanding-native/hardware.cyber"
+  },
+  {
+    "id": "corpus_example_04",
+    "category": "example-corpus",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Actual example: examples/native-placement/main.cyber"
+  },
+  {
+    "id": "expr_01_precedence_add_mul",
+    "category": "syntax-expressions",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "expr_02_precedence_parentheses",
+    "category": "syntax-expressions",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "expr_03_shift",
+    "category": "syntax-expressions",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "expr_04_bitwise",
+    "category": "syntax-expressions",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "expr_05_unary",
+    "category": "syntax-expressions",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "expr_06_boolean",
+    "category": "syntax-expressions",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "expr_07_conditional",
+    "category": "syntax-expressions",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "expr_08_coalescing",
+    "category": "syntax-expressions",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "expr_09_cast_nesting",
+    "category": "syntax-expressions",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "expr_10_cast_checked",
+    "category": "syntax-expressions",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "expr_11_cast_unchecked",
+    "category": "syntax-expressions",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "expr_12_calls",
+    "category": "syntax-expressions",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "expr_13_generic_calls",
+    "category": "syntax-expressions",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "expr_14_subscript",
+    "category": "syntax-expressions",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "expr_15_member_access",
+    "category": "syntax-expressions",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "expr_16_optional_chain",
+    "category": "syntax-expressions",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "expr_17_post_increment",
+    "category": "syntax-expressions",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "expr_18_pre_increment",
+    "category": "syntax-expressions",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "expr_19_post_decrement",
+    "category": "syntax-expressions",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "expr_20_array_literal",
+    "category": "syntax-expressions",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "expr_21_tuple",
+    "category": "syntax-expressions",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "expr_22_lambda_expression",
+    "category": "syntax-expressions",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "expr_23_new_instance",
+    "category": "syntax-expressions",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "expr_24_new_init",
+    "category": "syntax-expressions",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "expr_25_match_expression",
+    "category": "syntax-expressions",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "expr_26_typeof",
+    "category": "syntax-expressions",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "expr_27_sizeof",
+    "category": "syntax-expressions",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "expr_28_alignof",
+    "category": "syntax-expressions",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "expr_29_offsetof",
+    "category": "syntax-expressions",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "expr_30_interpolation",
+    "category": "syntax-expressions",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "expr_31_char",
+    "category": "syntax-expressions",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "expr_32_c_string",
+    "category": "syntax-expressions",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "expr_33_radix_hex",
+    "category": "syntax-expressions",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "expr_34_radix_binary",
+    "category": "syntax-expressions",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "expr_35_radix_oct",
+    "category": "syntax-expressions",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "expr_36_float_scientific",
+    "category": "syntax-expressions",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "expr_37_explicit_literal",
+    "category": "syntax-expressions",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "expr_38_compound_assign",
+    "category": "syntax-expressions",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "expr_39_null_compare",
+    "category": "syntax-expressions",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "expr_40_range",
+    "category": "syntax-expressions",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "expr_41_range_inclusive",
+    "category": "syntax-expressions",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "stmt_01_var",
+    "category": "syntax-statements",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "stmt_02_let",
+    "category": "syntax-statements",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "stmt_03_const",
+    "category": "syntax-statements",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "stmt_04_if_else",
+    "category": "syntax-statements",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "stmt_05_if_nested",
+    "category": "syntax-statements",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "stmt_06_while",
+    "category": "syntax-statements",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "stmt_07_do_while",
+    "category": "syntax-statements",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "stmt_08_for",
+    "category": "syntax-statements",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "stmt_09_for_each",
+    "category": "syntax-statements",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "stmt_10_loop",
+    "category": "syntax-statements",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "stmt_11_checked_block",
+    "category": "syntax-statements",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "stmt_12_unchecked_block",
+    "category": "syntax-statements",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "stmt_13_defer",
+    "category": "syntax-statements",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "stmt_14_unsafe",
+    "category": "syntax-statements",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "stmt_15_try_catch",
+    "category": "syntax-statements",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "stmt_16_throw",
+    "category": "syntax-statements",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "stmt_17_yield",
+    "category": "syntax-statements",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "stmt_18_delete",
+    "category": "syntax-statements",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "stmt_19_using",
+    "category": "syntax-statements",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "stmt_20_match_stmt",
+    "category": "syntax-statements",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "stmt_21_tuple_destructure",
+    "category": "syntax-statements",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "stmt_22_when",
+    "category": "syntax-statements",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "stmt_23_asm",
+    "category": "syntax-statements",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "stmt_24_local_function",
+    "category": "syntax-statements",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "stmt_25_array_element",
+    "category": "syntax-statements",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "stmt_26_assignment_chain",
+    "category": "syntax-statements",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "stmt_27_empty",
+    "category": "syntax-statements",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "stmt_28_labels",
+    "category": "syntax-statements",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "decl_01_import_alias",
+    "category": "syntax-declarations",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "decl_02_import_names",
+    "category": "syntax-declarations",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "decl_03_type_alias",
+    "category": "syntax-declarations",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "decl_04_struct",
+    "category": "syntax-declarations",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "decl_05_packed_struct",
+    "category": "syntax-declarations",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "decl_06_union",
+    "category": "syntax-declarations",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "decl_07_ref_struct",
+    "category": "syntax-declarations",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "decl_08_class",
+    "category": "syntax-declarations",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "decl_09_ref_class",
+    "category": "syntax-declarations",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "decl_10_interface",
+    "category": "syntax-declarations",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "decl_11_impl",
+    "category": "syntax-declarations",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "decl_12_enum",
+    "category": "syntax-declarations",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "decl_13_enum_values",
+    "category": "syntax-declarations",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "decl_14_generic_struct",
+    "category": "syntax-declarations",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "decl_15_generic_fn",
+    "category": "syntax-declarations",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "decl_16_generic_where",
+    "category": "syntax-declarations",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "decl_17_delegate",
+    "category": "syntax-declarations",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "decl_18_event",
+    "category": "syntax-declarations",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "decl_19_property",
+    "category": "syntax-declarations",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "decl_20_operator",
+    "category": "syntax-declarations",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "decl_21_constructor",
+    "category": "syntax-declarations",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "decl_22_abstract_method",
+    "category": "syntax-declarations",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "decl_23_virtual_override",
+    "category": "syntax-declarations",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "decl_24_const_global",
+    "category": "syntax-declarations",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "decl_25_mutable_global",
+    "category": "syntax-declarations",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "decl_26_static_field",
+    "category": "syntax-declarations",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "decl_27_public_export",
+    "category": "syntax-declarations",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "decl_28_private_fn",
+    "category": "syntax-declarations",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "decl_29_extern_fn",
+    "category": "syntax-declarations",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "decl_30_attribute_section",
+    "category": "syntax-declarations",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "decl_31_attribute_align",
+    "category": "syntax-declarations",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "decl_32_pure_fn",
+    "category": "syntax-declarations",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "decl_33_async_fn",
+    "category": "syntax-declarations",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "decl_34_fn_arrow",
+    "category": "syntax-declarations",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "decl_35_throws_fn",
+    "category": "syntax-declarations",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "decl_36_multi_file_import",
+    "category": "syntax-declarations",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "error_01",
+    "category": "syntax-errors",
+    "mode": "parse",
+    "expected": "parse-reject"
+  },
+  {
+    "id": "error_02",
+    "category": "syntax-errors",
+    "mode": "parse",
+    "expected": "parse-reject"
+  },
+  {
+    "id": "error_03",
+    "category": "syntax-errors",
+    "mode": "parse",
+    "expected": "parse-reject"
+  },
+  {
+    "id": "error_04",
+    "category": "syntax-errors",
+    "mode": "parse",
+    "expected": "parse-reject"
+  },
+  {
+    "id": "error_05",
+    "category": "syntax-errors",
+    "mode": "parse",
+    "expected": "parse-reject"
+  },
+  {
+    "id": "error_06",
+    "category": "syntax-errors",
+    "mode": "parse",
+    "expected": "parse-reject"
+  },
+  {
+    "id": "error_07",
+    "category": "syntax-errors",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "error_08",
+    "category": "syntax-errors",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "error_09",
+    "category": "syntax-errors",
+    "mode": "parse",
+    "expected": "parse-reject"
+  },
+  {
+    "id": "error_10",
+    "category": "syntax-errors",
+    "mode": "parse",
+    "expected": "parse-reject"
+  },
+  {
+    "id": "error_11",
+    "category": "syntax-errors",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "error_12",
+    "category": "syntax-errors",
+    "mode": "parse",
+    "expected": "parse-reject"
+  },
+  {
+    "id": "error_13",
+    "category": "syntax-errors",
+    "mode": "parse",
+    "expected": "parse-reject"
+  },
+  {
+    "id": "error_14",
+    "category": "syntax-errors",
+    "mode": "parse",
+    "expected": "parse-reject"
+  },
+  {
+    "id": "error_15",
+    "category": "syntax-errors",
+    "mode": "parse",
+    "expected": "parse-reject"
+  },
+  {
+    "id": "error_16",
+    "category": "syntax-errors",
+    "mode": "parse",
+    "expected": "parse-reject"
+  },
+  {
+    "id": "error_17",
+    "category": "syntax-errors",
+    "mode": "parse",
+    "expected": "parse-reject"
+  },
+  {
+    "id": "error_18",
+    "category": "syntax-errors",
+    "mode": "parse",
+    "expected": "parse-reject"
+  },
+  {
+    "id": "error_19",
+    "category": "syntax-errors",
+    "mode": "parse",
+    "expected": "parse-reject"
+  },
+  {
+    "id": "error_20",
+    "category": "syntax-errors",
+    "mode": "parse",
+    "expected": "parse-reject"
+  },
+  {
+    "id": "error_21",
+    "category": "syntax-errors",
+    "mode": "parse",
+    "expected": "parse-reject"
+  },
+  {
+    "id": "error_22",
+    "category": "syntax-errors",
+    "mode": "parse",
+    "expected": "parse-reject"
+  },
+  {
+    "id": "error_23",
+    "category": "syntax-errors",
+    "mode": "parse",
+    "expected": "parse-reject"
+  },
+  {
+    "id": "error_24",
+    "category": "syntax-errors",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "error_25",
+    "category": "syntax-errors",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "error_26",
+    "category": "syntax-errors",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "error_27",
+    "category": "syntax-errors",
+    "mode": "parse",
+    "expected": "parse-reject"
+  },
+  {
+    "id": "error_28",
+    "category": "syntax-errors",
+    "mode": "parse",
+    "expected": "parse-reject"
+  },
+  {
+    "id": "error_29",
+    "category": "syntax-errors",
+    "mode": "parse",
+    "expected": "parse-reject"
+  },
+  {
+    "id": "error_30",
+    "category": "syntax-errors",
+    "mode": "parse",
+    "expected": "parse-reject"
+  },
+  {
+    "id": "mutation_001",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: remove_fn"
+  },
+  {
+    "id": "mutation_002",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: double_fn"
+  },
+  {
+    "id": "mutation_003",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: remove_main"
+  },
+  {
+    "id": "mutation_004",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: double_main"
+  },
+  {
+    "id": "mutation_005",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: remove_("
+  },
+  {
+    "id": "mutation_006",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: double_("
+  },
+  {
+    "id": "mutation_007",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: remove_)"
+  },
+  {
+    "id": "mutation_008",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: double_)"
+  },
+  {
+    "id": "mutation_009",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: remove_->"
+  },
+  {
+    "id": "mutation_010",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: double_->"
+  },
+  {
+    "id": "mutation_011",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: remove_i32"
+  },
+  {
+    "id": "mutation_012",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: double_i32"
+  },
+  {
+    "id": "mutation_013",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: remove_{"
+  },
+  {
+    "id": "mutation_014",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: double_{"
+  },
+  {
+    "id": "mutation_015",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: remove_var"
+  },
+  {
+    "id": "mutation_016",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: double_var"
+  },
+  {
+    "id": "mutation_017",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: remove_x"
+  },
+  {
+    "id": "mutation_018",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: double_x"
+  },
+  {
+    "id": "mutation_019",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: remove_:"
+  },
+  {
+    "id": "mutation_020",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: double_:"
+  },
+  {
+    "id": "mutation_021",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: remove_="
+  },
+  {
+    "id": "mutation_022",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: double_="
+  },
+  {
+    "id": "mutation_023",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: remove_123"
+  },
+  {
+    "id": "mutation_024",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: double_123"
+  },
+  {
+    "id": "mutation_025",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: remove_;"
+  },
+  {
+    "id": "mutation_026",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: double_;"
+  },
+  {
+    "id": "mutation_027",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: remove_if"
+  },
+  {
+    "id": "mutation_028",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: double_if"
+  },
+  {
+    "id": "mutation_029",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: remove_>"
+  },
+  {
+    "id": "mutation_030",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: double_>"
+  },
+  {
+    "id": "mutation_031",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: remove_0"
+  },
+  {
+    "id": "mutation_032",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: double_0"
+  },
+  {
+    "id": "mutation_033",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: remove_}"
+  },
+  {
+    "id": "mutation_034",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: double_}"
+  },
+  {
+    "id": "mutation_035",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: remove_return"
+  },
+  {
+    "id": "mutation_036",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: double_return"
+  },
+  {
+    "id": "mutation_037",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: insert_0"
+  },
+  {
+    "id": "mutation_038",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: cut_0"
+  },
+  {
+    "id": "mutation_039",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: flip_0"
+  },
+  {
+    "id": "mutation_040",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: insert_1"
+  },
+  {
+    "id": "mutation_041",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: cut_1"
+  },
+  {
+    "id": "mutation_042",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: flip_1"
+  },
+  {
+    "id": "mutation_043",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: insert_2"
+  },
+  {
+    "id": "mutation_044",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: cut_2"
+  },
+  {
+    "id": "mutation_045",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: flip_2"
+  },
+  {
+    "id": "mutation_046",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: insert_4"
+  },
+  {
+    "id": "mutation_047",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: cut_4"
+  },
+  {
+    "id": "mutation_048",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: flip_4"
+  },
+  {
+    "id": "mutation_049",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: insert_7"
+  },
+  {
+    "id": "mutation_050",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: cut_7"
+  },
+  {
+    "id": "mutation_051",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: flip_7"
+  },
+  {
+    "id": "mutation_052",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: insert_11"
+  },
+  {
+    "id": "mutation_053",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: cut_11"
+  },
+  {
+    "id": "mutation_054",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: flip_11"
+  },
+  {
+    "id": "mutation_055",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: insert_15"
+  },
+  {
+    "id": "mutation_056",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: cut_15"
+  },
+  {
+    "id": "mutation_057",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: flip_15"
+  },
+  {
+    "id": "mutation_058",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: insert_19"
+  },
+  {
+    "id": "mutation_059",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: cut_19"
+  },
+  {
+    "id": "mutation_060",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: flip_19"
+  },
+  {
+    "id": "mutation_061",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: insert_24"
+  },
+  {
+    "id": "mutation_062",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: cut_24"
+  },
+  {
+    "id": "mutation_063",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: flip_24"
+  },
+  {
+    "id": "mutation_064",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: insert_27"
+  },
+  {
+    "id": "mutation_065",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: cut_27"
+  },
+  {
+    "id": "mutation_066",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: flip_27"
+  },
+  {
+    "id": "mutation_067",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: insert_29"
+  },
+  {
+    "id": "mutation_068",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: cut_29"
+  },
+  {
+    "id": "mutation_069",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: flip_29"
+  },
+  {
+    "id": "mutation_070",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: insert_34"
+  },
+  {
+    "id": "mutation_071",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: cut_34"
+  },
+  {
+    "id": "mutation_072",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: flip_34"
+  },
+  {
+    "id": "mutation_073",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: insert_40"
+  },
+  {
+    "id": "mutation_074",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: cut_40"
+  },
+  {
+    "id": "mutation_075",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: flip_40"
+  },
+  {
+    "id": "mutation_076",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: insert_45"
+  },
+  {
+    "id": "mutation_077",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: cut_45"
+  },
+  {
+    "id": "mutation_078",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: flip_45"
+  },
+  {
+    "id": "mutation_079",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: insert_50"
+  },
+  {
+    "id": "mutation_080",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: cut_50"
+  },
+  {
+    "id": "mutation_081",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: flip_50"
+  },
+  {
+    "id": "mutation_082",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: insert_55"
+  },
+  {
+    "id": "mutation_083",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: cut_55"
+  },
+  {
+    "id": "mutation_084",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: flip_55"
+  },
+  {
+    "id": "mutation_085",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: insert_60"
+  },
+  {
+    "id": "mutation_086",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: cut_60"
+  },
+  {
+    "id": "mutation_087",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: flip_60"
+  },
+  {
+    "id": "mutation_088",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: insert_65"
+  },
+  {
+    "id": "mutation_089",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: cut_65"
+  },
+  {
+    "id": "mutation_090",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: flip_65"
+  },
+  {
+    "id": "mutation_091",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: insert_70"
+  },
+  {
+    "id": "mutation_092",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: cut_70"
+  },
+  {
+    "id": "mutation_093",
+    "category": "parser-mutation",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "deterministic mutation: flip_70"
+  },
+  {
+    "id": "number_01",
+    "category": "numeric-literals",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Numeric literal 0"
+  },
+  {
+    "id": "number_02",
+    "category": "numeric-literals",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Numeric literal -1"
+  },
+  {
+    "id": "number_03",
+    "category": "numeric-literals",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Numeric literal +1"
+  },
+  {
+    "id": "number_04",
+    "category": "numeric-literals",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Numeric literal 2147483647"
+  },
+  {
+    "id": "number_05",
+    "category": "numeric-literals",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Numeric literal 2147483648"
+  },
+  {
+    "id": "number_06",
+    "category": "numeric-literals",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Numeric literal 4294967295"
+  },
+  {
+    "id": "number_07",
+    "category": "numeric-literals",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Numeric literal 9223372036854775807"
+  },
+  {
+    "id": "number_08",
+    "category": "numeric-literals",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Numeric literal 0x1"
+  },
+  {
+    "id": "number_09",
+    "category": "numeric-literals",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Numeric literal 0xff"
+  },
+  {
+    "id": "number_10",
+    "category": "numeric-literals",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Numeric literal 0xFFFF_FFFF"
+  },
+  {
+    "id": "number_11",
+    "category": "numeric-literals",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Numeric literal 0b1010"
+  },
+  {
+    "id": "number_12",
+    "category": "numeric-literals",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Numeric literal 0o77"
+  },
+  {
+    "id": "number_13",
+    "category": "numeric-literals",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Numeric literal 1_000_000"
+  },
+  {
+    "id": "number_14",
+    "category": "numeric-literals",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Numeric literal 2.0"
+  },
+  {
+    "id": "number_15",
+    "category": "numeric-literals",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Numeric literal 2.0f"
+  },
+  {
+    "id": "number_16",
+    "category": "numeric-literals",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Numeric literal 2f"
+  },
+  {
+    "id": "number_17",
+    "category": "numeric-literals",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Numeric literal 2."
+  },
+  {
+    "id": "number_18",
+    "category": "numeric-literals",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Numeric literal 0.0000001"
+  },
+  {
+    "id": "number_19",
+    "category": "numeric-literals",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Numeric literal 1e3"
+  },
+  {
+    "id": "number_20",
+    "category": "numeric-literals",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Numeric literal 1e-3f"
+  },
+  {
+    "id": "number_21",
+    "category": "numeric-literals",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Numeric literal 1e+100"
+  },
+  {
+    "id": "number_22",
+    "category": "numeric-literals",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Numeric literal 1e99999"
+  },
+  {
+    "id": "number_23",
+    "category": "numeric-literals",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Numeric literal 1u8"
+  },
+  {
+    "id": "number_24",
+    "category": "numeric-literals",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Numeric literal 255u8"
+  },
+  {
+    "id": "number_25",
+    "category": "numeric-literals",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Numeric literal 256u8"
+  },
+  {
+    "id": "number_26",
+    "category": "numeric-literals",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Numeric literal 128i8"
+  },
+  {
+    "id": "number_27",
+    "category": "numeric-literals",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Numeric literal -129i8"
+  },
+  {
+    "id": "number_28",
+    "category": "numeric-literals",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Numeric literal 1usize"
+  },
+  {
+    "id": "number_29",
+    "category": "numeric-literals",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Numeric literal 1i64"
+  },
+  {
+    "id": "number_30",
+    "category": "numeric-literals",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Numeric literal 0x"
+  },
+  {
+    "id": "number_31",
+    "category": "numeric-literals",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Numeric literal 0b"
+  },
+  {
+    "id": "number_32",
+    "category": "numeric-literals",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Numeric literal 0o"
+  },
+  {
+    "id": "number_33",
+    "category": "numeric-literals",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Numeric literal 0xGG"
+  },
+  {
+    "id": "number_34",
+    "category": "numeric-literals",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Numeric literal 1e"
+  },
+  {
+    "id": "number_35",
+    "category": "numeric-literals",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Numeric literal 1e+"
+  },
+  {
+    "id": "number_36",
+    "category": "numeric-literals",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Numeric literal 1.0.0"
+  },
+  {
+    "id": "number_37",
+    "category": "numeric-literals",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Numeric literal 2uu"
+  },
+  {
+    "id": "number_38",
+    "category": "numeric-literals",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Numeric literal 999999999999999999999999999999999999999"
+  },
+  {
+    "id": "number_39",
+    "category": "numeric-literals",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Numeric literal 0000000000000000000000000001"
+  },
+  {
+    "id": "number_40",
+    "category": "numeric-literals",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Numeric literal 0xFFFFFFFFFFFFFFFFFFFFFFFF"
+  },
+  {
+    "id": "number_41",
+    "category": "numeric-literals",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Numeric literal 0b222"
+  },
+  {
+    "id": "number_42",
+    "category": "numeric-literals",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Numeric literal 1__2"
+  },
+  {
+    "id": "number_43",
+    "category": "numeric-literals",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Numeric literal 3.14f32"
+  },
+  {
+    "id": "number_44",
+    "category": "numeric-literals",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Numeric literal 3.14f64"
+  },
+  {
+    "id": "number_45",
+    "category": "numeric-literals",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Numeric literal 2.0u8"
+  },
+  {
+    "id": "number_46",
+    "category": "numeric-literals",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Numeric literal 2i32f"
+  },
+  {
+    "id": "number_47",
+    "category": "numeric-literals",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Numeric literal inf"
+  },
+  {
+    "id": "number_48",
+    "category": "numeric-literals",
+    "mode": "parse",
+    "expected": "observe",
+    "description": "Numeric literal nan"
+  },
+  {
+    "id": "semantic_01_integer_promotion",
+    "category": "semantic-observation",
+    "mode": "both",
+    "expected": "observe"
+  },
+  {
+    "id": "semantic_02_checked_boundary",
+    "category": "semantic-observation",
+    "mode": "both",
+    "expected": "observe"
+  },
+  {
+    "id": "semantic_03_unchecked_boundary",
+    "category": "semantic-observation",
+    "mode": "both",
+    "expected": "observe"
+  },
+  {
+    "id": "semantic_04_modulo_zero",
+    "category": "semantic-observation",
+    "mode": "both",
+    "expected": "observe"
+  },
+  {
+    "id": "semantic_05_division_zero",
+    "category": "semantic-observation",
+    "mode": "both",
+    "expected": "observe"
+  },
+  {
+    "id": "semantic_06_large_shift",
+    "category": "semantic-observation",
+    "mode": "both",
+    "expected": "observe"
+  },
+  {
+    "id": "semantic_07_negative_shift",
+    "category": "semantic-observation",
+    "mode": "both",
+    "expected": "observe"
+  },
+  {
+    "id": "semantic_08_array_bounds",
+    "category": "semantic-observation",
+    "mode": "both",
+    "expected": "observe"
+  },
+  {
+    "id": "semantic_09_array_negative",
+    "category": "semantic-observation",
+    "mode": "both",
+    "expected": "observe"
+  },
+  {
+    "id": "semantic_10_short_circuit",
+    "category": "semantic-observation",
+    "mode": "both",
+    "expected": "observe"
+  },
+  {
+    "id": "semantic_11_ternary",
+    "category": "semantic-observation",
+    "mode": "both",
+    "expected": "observe"
+  },
+  {
+    "id": "semantic_12_while_loop",
+    "category": "semantic-observation",
+    "mode": "both",
+    "expected": "observe"
+  },
+  {
+    "id": "semantic_13_nested_loop",
+    "category": "semantic-observation",
+    "mode": "both",
+    "expected": "observe"
+  },
+  {
+    "id": "semantic_14_cast_float",
+    "category": "semantic-observation",
+    "mode": "both",
+    "expected": "observe"
+  },
+  {
+    "id": "semantic_15_cast_narrow",
+    "category": "semantic-observation",
+    "mode": "both",
+    "expected": "observe"
+  },
+  {
+    "id": "semantic_16_constant_folding",
+    "category": "semantic-observation",
+    "mode": "both",
+    "expected": "observe"
+  },
+  {
+    "id": "semantic_17_bool_compare",
+    "category": "semantic-observation",
+    "mode": "both",
+    "expected": "observe"
+  },
+  {
+    "id": "semantic_18_nested_calls",
+    "category": "semantic-observation",
+    "mode": "both",
+    "expected": "observe"
+  },
+  {
+    "id": "semantic_19_recursion",
+    "category": "semantic-observation",
+    "mode": "both",
+    "expected": "observe"
+  },
+  {
+    "id": "semantic_20_global_mutate",
+    "category": "semantic-observation",
+    "mode": "both",
+    "expected": "observe"
+  },
+  {
+    "id": "semantic_21_lambda",
+    "category": "semantic-observation",
+    "mode": "both",
+    "expected": "observe"
+  },
+  {
+    "id": "semantic_22_array_fill",
+    "category": "semantic-observation",
+    "mode": "both",
+    "expected": "observe"
+  },
+  {
+    "id": "semantic_23_sum_loop",
+    "category": "semantic-observation",
+    "mode": "both",
+    "expected": "observe"
+  },
+  {
+    "id": "semantic_24_unchecked_nested",
+    "category": "semantic-observation",
+    "mode": "both",
+    "expected": "observe"
+  },
+  {
+    "id": "semantic_25_checked_nested",
+    "category": "semantic-observation",
+    "mode": "both",
+    "expected": "observe"
+  },
+  {
+    "id": "semantic_26_exact_limit",
+    "category": "semantic-observation",
+    "mode": "both",
+    "expected": "observe"
+  },
+  {
+    "id": "semantic_27_semantic_type_error",
+    "category": "semantic-observation",
+    "mode": "both",
+    "expected": "observe"
+  },
+  {
+    "id": "semantic_28_semantic_undefined",
+    "category": "semantic-observation",
+    "mode": "both",
+    "expected": "observe"
+  },
+  {
+    "id": "semantic_29_semantic_duplicate",
+    "category": "semantic-observation",
+    "mode": "both",
+    "expected": "observe"
+  },
+  {
+    "id": "semantic_30_semantic_immutable",
+    "category": "semantic-observation",
+    "mode": "both",
+    "expected": "observe"
+  },
+  {
+    "id": "stress_600_functions",
+    "category": "scale",
+    "mode": "parse",
+    "expected": "observe"
+  },
+  {
+    "id": "lex_01_keywords",
+    "category": "lexer-comprehensive",
+    "mode": "lex",
+    "expected": "observe",
+    "description": "Lexer-only, no parser; raw characters preserved",
+    "requiredTokenKinds": [
+      "FnKeyword",
+      "VarKeyword",
+      "LetKeyword",
+      "ConstKeyword",
+      "TypeKeyword",
+      "StructKeyword",
+      "UnionKeyword",
+      "ClassKeyword",
+      "RefKeyword",
+      "InterfaceKeyword",
+      "ImplKeyword",
+      "EnumKeyword",
+      "NewKeyword",
+      "DeleteKeyword",
+      "FinallyKeyword",
+      "UsingKeyword",
+      "DeferKeyword",
+      "IfKeyword",
+      "ElseKeyword",
+      "WhileKeyword",
+      "DoKeyword",
+      "ForKeyword",
+      "InKeyword",
+      "LoopKeyword",
+      "MatchKeyword",
+      "ReturnKeyword",
+      "BreakKeyword",
+      "ContinueKeyword",
+      "TryKeyword",
+      "CatchKeyword",
+      "ThrowKeyword",
+      "ThrowsKeyword",
+      "ThrowableKeyword",
+      "TrueKeyword",
+      "FalseKeyword",
+      "NullKeyword",
+      "PubKeyword",
+      "PrivKeyword",
+      "ProtKeyword",
+      "InternKeyword",
+      "ExportKeyword",
+      "ImportKeyword",
+      "FromKeyword",
+      "AsKeyword",
+      "IsKeyword",
+      "VirtualKeyword",
+      "OverrideKeyword",
+      "AbstractKeyword",
+      "SealedKeyword",
+      "StaticKeyword",
+      "ReadonlyKeyword",
+      "OutKeyword",
+      "MoveKeyword",
+      "UnsafeKeyword",
+      "CheckedKeyword",
+      "UncheckedKeyword",
+      "AsmKeyword",
+      "AsyncKeyword",
+      "AwaitKeyword",
+      "PureKeyword",
+      "LazyKeyword",
+      "ExternKeyword",
+      "WhereKeyword",
+      "WhenKeyword",
+      "PinKeyword",
+      "PropKeyword",
+      "OperKeyword",
+      "DelegateKeyword",
+      "EventKeyword",
+      "YieldKeyword",
+      "TypeofKeyword",
+      "GetKeyword",
+      "SetKeyword"
+    ]
+  },
+  {
+    "id": "lex_02_operators",
+    "category": "lexer-comprehensive",
+    "mode": "lex",
+    "expected": "observe",
+    "description": "Lexer-only, no parser; raw characters preserved"
+  },
+  {
+    "id": "lex_03_literals",
+    "category": "lexer-comprehensive",
+    "mode": "lex",
+    "expected": "observe",
+    "description": "Lexer-only, no parser; raw characters preserved"
+  },
+  {
+    "id": "lex_04_comments",
+    "category": "lexer-comprehensive",
+    "mode": "lex",
+    "expected": "observe",
+    "description": "Lexer-only, no parser; raw characters preserved",
+    "requiredTokenKinds": [
+      "FnKeyword"
+    ]
+  },
+  {
+    "id": "lex_05_bad_tokens",
+    "category": "lexer-comprehensive",
+    "mode": "lex",
+    "expected": "observe",
+    "description": "Lexer-only, no parser; raw characters preserved"
+  },
+  {
+    "id": "lex_06_unterminated_string",
+    "category": "lexer-comprehensive",
+    "mode": "lex",
+    "expected": "observe",
+    "description": "Lexer-only, no parser; raw characters preserved"
+  },
+  {
+    "id": "lex_07_unterminated_comment",
+    "category": "lexer-comprehensive",
+    "mode": "lex",
+    "expected": "observe",
+    "description": "Lexer-only, no parser; raw characters preserved"
+  },
+  {
+    "id": "lex_08_unicode",
+    "category": "lexer-comprehensive",
+    "mode": "lex",
+    "expected": "observe",
+    "description": "Lexer-only, no parser; raw characters preserved"
+  },
+  {
+    "id": "lex_09_raw_string",
+    "category": "lexer-comprehensive",
+    "mode": "lex",
+    "expected": "observe",
+    "description": "Lexer-only, no parser; raw characters preserved"
+  },
+  {
+    "id": "lex_10_escaped_char",
+    "category": "lexer-comprehensive",
+    "mode": "lex",
+    "expected": "observe",
+    "description": "Lexer-only, no parser; raw characters preserved"
+  },
+  {
+    "id": "lex_11_bytes",
+    "category": "lexer-comprehensive",
+    "mode": "lex",
+    "expected": "observe",
+    "description": "Lexer-only, no parser; raw characters preserved"
+  },
+  {
+    "id": "lex_12_line_endings",
+    "category": "lexer-comprehensive",
+    "mode": "lex",
+    "expected": "observe",
+    "description": "Lexer-only, no parser; raw characters preserved"
+  },
+  {
+    "id": "meta_01_01_prefix_comment",
+    "category": "metamorphic",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": 42,
+    "description": "01_basic_arithmetic whitespace/comment metamorphic mutation: prefix_comment"
+  },
+  {
+    "id": "meta_01_02_prefix_multiline",
+    "category": "metamorphic",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": 42,
+    "description": "01_basic_arithmetic whitespace/comment metamorphic mutation: prefix_multiline"
+  },
+  {
+    "id": "meta_01_03_suffix_comment",
+    "category": "metamorphic",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": 42,
+    "description": "01_basic_arithmetic whitespace/comment metamorphic mutation: suffix_comment"
+  },
+  {
+    "id": "meta_01_04_suffix_multiline",
+    "category": "metamorphic",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": 42,
+    "description": "01_basic_arithmetic whitespace/comment metamorphic mutation: suffix_multiline"
+  },
+  {
+    "id": "meta_01_05_windows_newlines",
+    "category": "metamorphic",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": 42,
+    "description": "01_basic_arithmetic whitespace/comment metamorphic mutation: windows_newlines"
+  },
+  {
+    "id": "meta_01_06_leading_blank_lines",
+    "category": "metamorphic",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": 42,
+    "description": "01_basic_arithmetic whitespace/comment metamorphic mutation: leading_blank_lines"
+  },
+  {
+    "id": "meta_01_07_trailing_blanks",
+    "category": "metamorphic",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": 42,
+    "description": "01_basic_arithmetic whitespace/comment metamorphic mutation: trailing_blanks"
+  },
+  {
+    "id": "meta_01_08_tabbed",
+    "category": "metamorphic",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": 42,
+    "description": "01_basic_arithmetic whitespace/comment metamorphic mutation: tabbed"
+  },
+  {
+    "id": "meta_01_09_line_after_semicolon",
+    "category": "metamorphic",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": 42,
+    "description": "01_basic_arithmetic whitespace/comment metamorphic mutation: line_after_semicolon"
+  },
+  {
+    "id": "meta_01_10_comments_on_return",
+    "category": "metamorphic",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": 42,
+    "description": "01_basic_arithmetic whitespace/comment metamorphic mutation: comments_on_return"
+  },
+  {
+    "id": "meta_03_01_prefix_comment",
+    "category": "metamorphic",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": 9,
+    "description": "03_global_array whitespace/comment metamorphic mutation: prefix_comment"
+  },
+  {
+    "id": "meta_03_02_prefix_multiline",
+    "category": "metamorphic",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": 9,
+    "description": "03_global_array whitespace/comment metamorphic mutation: prefix_multiline"
+  },
+  {
+    "id": "meta_03_03_suffix_comment",
+    "category": "metamorphic",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": 9,
+    "description": "03_global_array whitespace/comment metamorphic mutation: suffix_comment"
+  },
+  {
+    "id": "meta_03_04_suffix_multiline",
+    "category": "metamorphic",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": 9,
+    "description": "03_global_array whitespace/comment metamorphic mutation: suffix_multiline"
+  },
+  {
+    "id": "meta_03_05_windows_newlines",
+    "category": "metamorphic",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": 9,
+    "description": "03_global_array whitespace/comment metamorphic mutation: windows_newlines"
+  },
+  {
+    "id": "meta_03_06_leading_blank_lines",
+    "category": "metamorphic",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": 9,
+    "description": "03_global_array whitespace/comment metamorphic mutation: leading_blank_lines"
+  },
+  {
+    "id": "meta_03_07_trailing_blanks",
+    "category": "metamorphic",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": 9,
+    "description": "03_global_array whitespace/comment metamorphic mutation: trailing_blanks"
+  },
+  {
+    "id": "meta_03_08_tabbed",
+    "category": "metamorphic",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": 9,
+    "description": "03_global_array whitespace/comment metamorphic mutation: tabbed"
+  },
+  {
+    "id": "meta_03_09_line_after_semicolon",
+    "category": "metamorphic",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": 9,
+    "description": "03_global_array whitespace/comment metamorphic mutation: line_after_semicolon"
+  },
+  {
+    "id": "meta_03_10_comments_on_return",
+    "category": "metamorphic",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": 9,
+    "description": "03_global_array whitespace/comment metamorphic mutation: comments_on_return"
+  },
+  {
+    "id": "meta_06_01_prefix_comment",
+    "category": "metamorphic",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": 45,
+    "description": "06_loop whitespace/comment metamorphic mutation: prefix_comment"
+  },
+  {
+    "id": "meta_06_02_prefix_multiline",
+    "category": "metamorphic",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": 45,
+    "description": "06_loop whitespace/comment metamorphic mutation: prefix_multiline"
+  },
+  {
+    "id": "meta_06_03_suffix_comment",
+    "category": "metamorphic",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": 45,
+    "description": "06_loop whitespace/comment metamorphic mutation: suffix_comment"
+  },
+  {
+    "id": "meta_06_04_suffix_multiline",
+    "category": "metamorphic",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": 45,
+    "description": "06_loop whitespace/comment metamorphic mutation: suffix_multiline"
+  },
+  {
+    "id": "meta_06_05_windows_newlines",
+    "category": "metamorphic",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": 45,
+    "description": "06_loop whitespace/comment metamorphic mutation: windows_newlines"
+  },
+  {
+    "id": "meta_06_06_leading_blank_lines",
+    "category": "metamorphic",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": 45,
+    "description": "06_loop whitespace/comment metamorphic mutation: leading_blank_lines"
+  },
+  {
+    "id": "meta_06_07_trailing_blanks",
+    "category": "metamorphic",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": 45,
+    "description": "06_loop whitespace/comment metamorphic mutation: trailing_blanks"
+  },
+  {
+    "id": "meta_06_08_tabbed",
+    "category": "metamorphic",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": 45,
+    "description": "06_loop whitespace/comment metamorphic mutation: tabbed"
+  },
+  {
+    "id": "meta_06_09_line_after_semicolon",
+    "category": "metamorphic",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": 45,
+    "description": "06_loop whitespace/comment metamorphic mutation: line_after_semicolon"
+  },
+  {
+    "id": "meta_06_10_comments_on_return",
+    "category": "metamorphic",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": 45,
+    "description": "06_loop whitespace/comment metamorphic mutation: comments_on_return"
+  },
+  {
+    "id": "oracle_01_operator_precedence",
+    "category": "known-oracle",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": 14,
+    "description": "Small independently computed oracle"
+  },
+  {
+    "id": "oracle_02_operator_paren",
+    "category": "known-oracle",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": 20,
+    "description": "Small independently computed oracle"
+  },
+  {
+    "id": "oracle_03_shift_precedence",
+    "category": "known-oracle",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": 10,
+    "description": "Small independently computed oracle"
+  },
+  {
+    "id": "oracle_04_ternary_true",
+    "category": "known-oracle",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": 14,
+    "description": "Small independently computed oracle"
+  },
+  {
+    "id": "oracle_05_ternary_false",
+    "category": "known-oracle",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": 20,
+    "description": "Small independently computed oracle"
+  },
+  {
+    "id": "oracle_06_as_precedence",
+    "category": "known-oracle",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": 7,
+    "description": "Small independently computed oracle"
+  },
+  {
+    "id": "oracle_07_negative_number",
+    "category": "known-oracle",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": -5,
+    "description": "Small independently computed oracle"
+  },
+  {
+    "id": "oracle_08_unchecked_wrap",
+    "category": "known-oracle",
+    "mode": "both",
+    "expected": "pass",
+    "expectedValue": -128,
+    "description": "Small independently computed oracle"
+  },
+  {
+    "id": "advanced_01_simd_vector",
+    "category": "advanced-exploration",
+    "mode": "native-library",
+    "expected": "observe",
+    "description": "Language/backend exploratory probe; no semantic oracle yet"
+  },
+  {
+    "id": "advanced_02_const_generics",
+    "category": "advanced-exploration",
+    "mode": "native-library",
+    "expected": "observe",
+    "description": "Language/backend exploratory probe; no semantic oracle yet"
+  },
+  {
+    "id": "advanced_03_volatile_qualifier",
+    "category": "advanced-exploration",
+    "mode": "native-library",
+    "expected": "observe",
+    "description": "Language/backend exploratory probe; no semantic oracle yet"
+  },
+  {
+    "id": "advanced_04_atomic_generic",
+    "category": "advanced-exploration",
+    "mode": "native-library",
+    "expected": "observe",
+    "description": "Language/backend exploratory probe; no semantic oracle yet"
+  },
+  {
+    "id": "advanced_05_unsafe_pointer_arith",
+    "category": "advanced-exploration",
+    "mode": "native-library",
+    "expected": "observe",
+    "description": "Language/backend exploratory probe; no semantic oracle yet"
+  },
+  {
+    "id": "advanced_06_span_escape",
+    "category": "advanced-exploration",
+    "mode": "native-library",
+    "expected": "observe",
+    "description": "Language/backend exploratory probe; no semantic oracle yet"
+  },
+  {
+    "id": "advanced_07_const_fn_infinite",
+    "category": "advanced-exploration",
+    "mode": "native-library",
+    "expected": "observe",
+    "description": "Language/backend exploratory probe; no semantic oracle yet"
+  },
+  {
+    "id": "advanced_08_bitfield",
+    "category": "advanced-exploration",
+    "mode": "native-library",
+    "expected": "observe",
+    "description": "Language/backend exploratory probe; no semantic oracle yet"
+  },
+  {
+    "id": "advanced_09_offset_invalid",
+    "category": "advanced-exploration",
+    "mode": "native-library",
+    "expected": "observe",
+    "description": "Language/backend exploratory probe; no semantic oracle yet"
+  },
+  {
+    "id": "advanced_10_packed_nested",
+    "category": "advanced-exploration",
+    "mode": "native-library",
+    "expected": "observe",
+    "description": "Language/backend exploratory probe; no semantic oracle yet"
+  },
+  {
+    "id": "advanced_11_managed_global",
+    "category": "advanced-exploration",
+    "mode": "lumine",
+    "expected": "observe",
+    "description": "Language/backend exploratory probe; no semantic oracle yet"
+  },
+  {
+    "id": "advanced_12_mutable_const",
+    "category": "advanced-exploration",
+    "mode": "lumine",
+    "expected": "observe",
+    "description": "Language/backend exploratory probe; no semantic oracle yet"
+  },
+  {
+    "id": "advanced_13_bad_type_assign",
+    "category": "advanced-exploration",
+    "mode": "lumine",
+    "expected": "observe",
+    "description": "Language/backend exploratory probe; no semantic oracle yet"
+  },
+  {
+    "id": "advanced_14_bad_call_arity",
+    "category": "advanced-exploration",
+    "mode": "lumine",
+    "expected": "observe",
+    "description": "Language/backend exploratory probe; no semantic oracle yet"
+  },
+  {
+    "id": "advanced_15_bad_call_type",
+    "category": "advanced-exploration",
+    "mode": "lumine",
+    "expected": "observe",
+    "description": "Language/backend exploratory probe; no semantic oracle yet"
+  },
+  {
+    "id": "advanced_16_unknown_symbol",
+    "category": "advanced-exploration",
+    "mode": "lumine",
+    "expected": "observe",
+    "description": "Language/backend exploratory probe; no semantic oracle yet"
+  },
+  {
+    "id": "advanced_17_duplicate_types",
+    "category": "advanced-exploration",
+    "mode": "lumine",
+    "expected": "observe",
+    "description": "Language/backend exploratory probe; no semantic oracle yet"
+  },
+  {
+    "id": "advanced_18_cast_loss",
+    "category": "advanced-exploration",
+    "mode": "lumine",
+    "expected": "observe",
+    "description": "Language/backend exploratory probe; no semantic oracle yet"
+  },
+  {
+    "id": "advanced_19_generic_conflict",
+    "category": "advanced-exploration",
+    "mode": "both",
+    "expected": "observe",
+    "description": "Language/backend exploratory probe; no semantic oracle yet"
+  },
+  {
+    "id": "advanced_20_recursive_generic",
+    "category": "advanced-exploration",
+    "mode": "native-library",
+    "expected": "observe",
+    "description": "Language/backend exploratory probe; no semantic oracle yet"
+  },
+  {
+    "id": "advanced_21_deep_type",
+    "category": "advanced-exploration",
+    "mode": "native-library",
+    "expected": "observe",
+    "description": "Language/backend exploratory probe; no semantic oracle yet"
+  },
+  {
+    "id": "advanced_22_delegate_invoke",
+    "category": "advanced-exploration",
+    "mode": "lumine",
+    "expected": "observe",
+    "description": "Language/backend exploratory probe; no semantic oracle yet"
+  },
+  {
+    "id": "advanced_23_throw_catch",
+    "category": "advanced-exploration",
+    "mode": "lumine",
+    "expected": "observe",
+    "description": "Language/backend exploratory probe; no semantic oracle yet"
+  },
+  {
+    "id": "advanced_24_await_async",
+    "category": "advanced-exploration",
+    "mode": "lumine",
+    "expected": "observe",
+    "description": "Language/backend exploratory probe; no semantic oracle yet"
+  },
+  {
+    "id": "advanced_25_complex_match",
+    "category": "advanced-exploration",
+    "mode": "lumine",
+    "expected": "observe",
+    "description": "Language/backend exploratory probe; no semantic oracle yet"
+  },
+  {
+    "id": "advanced_26_diagnostic_recursive",
+    "category": "advanced-exploration",
+    "mode": "lumine",
+    "expected": "observe",
+    "description": "Language/backend exploratory probe; no semantic oracle yet"
+  },
+  {
+    "id": "advanced_27_abi_tls",
+    "category": "advanced-exploration",
+    "mode": "native-library",
+    "expected": "observe",
+    "description": "Language/backend exploratory probe; no semantic oracle yet"
+  },
+  {
+    "id": "advanced_28_section_function",
+    "category": "advanced-exploration",
+    "mode": "native-library",
+    "expected": "observe",
+    "description": "Language/backend exploratory probe; no semantic oracle yet"
+  },
+  {
+    "id": "advanced_29_align_zero",
+    "category": "advanced-exploration",
+    "mode": "native-library",
+    "expected": "observe",
+    "description": "Language/backend exploratory probe; no semantic oracle yet"
+  },
+  {
+    "id": "advanced_30_link_section",
+    "category": "advanced-exploration",
+    "mode": "native-library",
+    "expected": "observe",
+    "description": "Language/backend exploratory probe; no semantic oracle yet"
+  }
+]

@@ -1,0 +1,2 @@
+fn fails() throws Error -> i32 { throw new Error(); }
+fn main() -> i32 { return 0; }

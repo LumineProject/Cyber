@@ -1,0 +1,48 @@
+# Build outputs
+**/bin/
+**/obj/
+**/.gradle/
+**/.pytest_cache/
+**/__pycache__/
+*.pyc
+# CYLIB packages are reproducible build artifacts, not sources
+stdlib/compiled/*.cylib
+# Developer-specific settings and generated Android/iOS packages
+**/local.properties
+*.apk
+*.aab
+*.ipa
+*.xcarchive/
+*.app/
+.DS_Store
+# Migration backup directories
+backups/
+
+# Runtime-generated diagnostics, archives, and cleanup history
+/artifacts/
+/CyberDiagnostics-*.zip
+/CyberDiagnostics-*/
+
+# CPM writer guard; cyber.lock is intentionally versioned.
+.cpm-write.lock
+
+# IDE and local machine state
+.vs/
+.idea/
+*.user
+*.suo
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12
+*.keystore
+*.jks
+*.log
+*.zip
+*.tar.gz
+*.tmp
+/doc-html/
+/stdlib/compiled/
+
+/release-assets/

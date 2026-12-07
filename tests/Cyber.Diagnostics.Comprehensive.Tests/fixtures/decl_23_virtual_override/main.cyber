@@ -1,0 +1,2 @@
+class Base { virtual fn get() -> i32 { return 1; } } class Derived: Base { override fn get() -> i32 { return 2; } }
+fn main() -> i32 { return 0; }

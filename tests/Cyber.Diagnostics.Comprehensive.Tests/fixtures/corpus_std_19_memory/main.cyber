@@ -1,0 +1,94 @@
+import "std/system";
+
+// Cyber Standard Library — heap-free memory helpers v0.9.
+// These helpers are ordinary Cyber code. Volatile/atomic/MMIO operations are intentionally
+// not emulated here because those require compiler/backend memory semantics.
+struct MemoryOps {
+    pub static fn Copy<T>(source: T*, destination: T*, count: usize) -> void {
+        if (count == 0usize) { return; }
+        if (source == null || destination == null) { trap("MemoryOps.Copy received a null pointer."); }
+        unsafe {
+            var i: usize = 0usize;
+            while (i < count) {
+                destination[i] = source[i];
+                i += 1usize;
+            }
+        }
+    }
+
+    pub static fn Move<T>(source: T*, destination: T*, count: usize) -> void {
+        if (count == 0usize || source == destination) { return; }
+        if (source == null || destination == null) { trap("MemoryOps.Move received a null pointer."); }
+        unsafe {
+            var sourceAddress = source as usize;
+            var destinationAddress = destination as usize;
+            var bytes = count * sizeof(T);
+            if (destinationAddress > sourceAddress && destinationAddress < sourceAddress + bytes) {
+                var i = count;
+                while (i > 0usize) {
+                    i -= 1usize;
+                    destination[i] = source[i];
+                }
+                return;
+            }
+            var i: usize = 0usize;
+            while (i < count) {
+                destination[i] = source[i];
+                i += 1usize;
+            }
+        }
+    }
+
+    pub static fn Fill<T>(destination: T*, count: usize, value: T) -> void {
+        if (count == 0usize) { return; }
+        if (destination == null) { trap("MemoryOps.Fill received a null pointer."); }
+        unsafe {
+            var i: usize = 0usize;
+            while (i < count) {
+                destination[i] = value;
+                i += 1usize;
+            }
+        }
+    }
+
+    pub static fn Zero(destination: u8*, byteCount: usize) -> void {
+        MemoryOps.Fill<u8>(destination, byteCount, 0u8);
+    }
+
+    pub static fn Compare(left: u8*, right: u8*, byteCount: usize) -> i32 {
+        if (byteCount == 0usize || left == right) { return 0i32; }
+        if (left == null || right == null) { trap("MemoryOps.Compare received a null pointer."); }
+        unsafe {
+            var i: usize = 0usize;
+            while (i < byteCount) {
+                var a = left[i];
+                var b = right[i];
+                if (a < b) { return -1i32; }
+                if (a > b) { return 1i32; }
+                i += 1usize;
+            }
+        }
+        return 0i32;
+    }
+
+    pub static pure fn AlignDown(value: usize, alignment: usize) -> usize {
+        if (alignment == 0usize || (alignment & (alignment - 1usize)) != 0usize) {
+            trap("Alignment must be a non-zero power of two.");
+        }
+        return value & ~(alignment - 1usize);
+    }
+
+    pub static pure fn AlignUp(value: usize, alignment: usize) -> usize {
+        if (alignment == 0usize || (alignment & (alignment - 1usize)) != 0usize) {
+            trap("Alignment must be a non-zero power of two.");
+        }
+        var mask = alignment - 1usize;
+        if (value > (~0usize) - mask) { trap("Alignment overflow."); }
+        return (value + mask) & ~mask;
+    }
+
+    pub static pure fn IsAligned(value: usize, alignment: usize) -> bool {
+        if (alignment == 0usize || (alignment & (alignment - 1usize)) != 0usize) { return false; }
+        return (value & (alignment - 1usize)) == 0usize;
+    }
+}

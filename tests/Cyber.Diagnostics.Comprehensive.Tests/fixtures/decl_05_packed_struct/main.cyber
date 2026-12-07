@@ -1,0 +1,2 @@
+[Layout(.C)] [Packed] struct Packet { var tag: u8; var count: u32; }
+fn main() -> i32 { return 0; }

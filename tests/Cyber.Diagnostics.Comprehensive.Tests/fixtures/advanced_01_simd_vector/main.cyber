@@ -1,0 +1,1 @@
+fn f(a: f32x4, b: f32x4) -> f32x4 { return a+b; }

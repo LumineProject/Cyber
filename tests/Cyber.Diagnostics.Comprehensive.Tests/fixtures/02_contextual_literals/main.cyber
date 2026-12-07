@@ -1,0 +1,13 @@
+var small: i16 = 4; var bytes: u8 = 9; var pos: f32 = 4; var precise: f64 = 4;
+fn take(x: f32) -> f32 { return x + 4; }
+fn get() -> f32 { return 4; }
+fn main() -> i32 {
+    let count: i16 = small + 4;
+    let reversed: i16 = 4 + small;
+    let value: f32 = take(4) + get() + 4f;
+    let fractional: f32 = 1.25f;
+    let accurate: f64 = 1.25;
+    let hexValue: i16 = 0xff;
+    let inferredFromGlobal = 4 + pos;
+    return 0;
+}

@@ -1,0 +1,299 @@
+import "std/string";
+
+// Cyber Standard Library — binary/text encodings v0.11.
+// Pure Cyber implementation: no compiler or runtime special cases are required.
+
+struct Hex {
+    priv static pure fn NibbleToHex(value: u8, upper: bool) -> u8 {
+        if (value < 10u8) { return 48u8 + value; }
+        return (upper ? 65u8 : 97u8) + (value - 10u8);
+    }
+
+    priv static pure fn HexToNibble(value: u8) -> i32 {
+        if (value >= 48u8 && value <= 57u8) { return (value - 48u8) as i32; }
+        if (value >= 65u8 && value <= 70u8) { return (value - 65u8 + 10u8) as i32; }
+        if (value >= 97u8 && value <= 102u8) { return (value - 97u8 + 10u8) as i32; }
+        return -1i32;
+    }
+
+    pub static fn Encode(data: ReadOnlySpan<u8>) -> string8 { return Hex.Encode(data, false); }
+
+    pub static fn Encode(data: ReadOnlySpan<u8>, upper: bool) -> string8 {
+        if (data.Length > (~0usize) / 2usize) { trap("Hex output length overflow."); }
+        var output = new u8[data.Length * 2usize];
+        var i: usize = 0usize;
+        while (i < data.Length) {
+            var value = data[i];
+            output[i * 2usize] = Hex.NibbleToHex((value >> 4u8) & 15u8, upper);
+            output[i * 2usize + 1usize] = Hex.NibbleToHex(value & 15u8, upper);
+            i += 1usize;
+        }
+        return new string8(output, output.Length);
+    }
+
+    pub static fn GetDecodedLength(text: ReadOnlySpan<u8>) -> usize {
+        if ((text.Length & 1usize) != 0usize) { trap("Hex text must contain an even number of digits."); }
+        return text.Length / 2usize;
+    }
+
+    pub static fn TryDecode(text: ReadOnlySpan<u8>, destination: Span<u8>, out bytesWritten: usize) -> bool {
+        bytesWritten = 0usize;
+        if ((text.Length & 1usize) != 0usize) { return false; }
+        var required = text.Length / 2usize;
+        if (destination.Length < required) { return false; }
+
+        var i: usize = 0usize;
+        while (i < required) {
+            var high = Hex.HexToNibble(text[i * 2usize]);
+            var low = Hex.HexToNibble(text[i * 2usize + 1usize]);
+            if (high < 0i32 || low < 0i32) {
+                bytesWritten = 0usize;
+                return false;
+            }
+            destination[i] = (((high as u8) << 4u8) | (low as u8));
+            i += 1usize;
+        }
+        bytesWritten = required;
+        return true;
+    }
+
+    pub static fn Decode(text: ReadOnlySpan<u8>) -> u8[] {
+        if ((text.Length & 1usize) != 0usize) { trap("Hex text must contain an even number of digits."); }
+        var output = new u8[text.Length / 2usize];
+        var written: usize = 0usize;
+        if (!Hex.TryDecode(text, new Span<u8>(output), out written)) { trap("Hex text contains an invalid digit."); }
+        return output;
+    }
+}
+
+struct Base64 {
+    priv static pure fn Encode6(value: u8) -> u8 {
+        if (value < 26u8) { return 65u8 + value; }
+        if (value < 52u8) { return 97u8 + (value - 26u8); }
+        if (value < 62u8) { return 48u8 + (value - 52u8); }
+        return value == 62u8 ? 43u8 : 47u8;
+    }
+
+    priv static pure fn Decode6(value: u8) -> i32 {
+        if (value >= 65u8 && value <= 90u8) { return (value - 65u8) as i32; }
+        if (value >= 97u8 && value <= 122u8) { return (value - 97u8 + 26u8) as i32; }
+        if (value >= 48u8 && value <= 57u8) { return (value - 48u8 + 52u8) as i32; }
+        if (value == 43u8) { return 62i32; }
+        if (value == 47u8) { return 63i32; }
+        return -1i32;
+    }
+
+    pub static fn GetEncodedLength(byteCount: usize) -> usize {
+        if (byteCount > ((~0usize) - 2usize) / 3usize) { trap("Base64 output length overflow."); }
+        return ((byteCount + 2usize) / 3usize) * 4usize;
+    }
+
+    pub static fn Encode(data: ReadOnlySpan<u8>) -> string8 {
+        var output = new u8[Base64.GetEncodedLength(data.Length)];
+        var si: usize = 0usize;
+        var di: usize = 0usize;
+        while (si + 3usize <= data.Length) {
+            var a = data[si];
+            var b = data[si + 1usize];
+            var c = data[si + 2usize];
+            output[di] = Base64.Encode6(a >> 2u8);
+            output[di + 1usize] = Base64.Encode6(((a & 3u8) << 4u8) | (b >> 4u8));
+            output[di + 2usize] = Base64.Encode6(((b & 15u8) << 2u8) | (c >> 6u8));
+            output[di + 3usize] = Base64.Encode6(c & 63u8);
+            si += 3usize;
+            di += 4usize;
+        }
+
+        var remaining = data.Length - si;
+        if (remaining == 1usize) {
+            var a = data[si];
+            output[di] = Base64.Encode6(a >> 2u8);
+            output[di + 1usize] = Base64.Encode6((a & 3u8) << 4u8);
+            output[di + 2usize] = 61u8;
+            output[di + 3usize] = 61u8;
+        } else if (remaining == 2usize) {
+            var a = data[si];
+            var b = data[si + 1usize];
+            output[di] = Base64.Encode6(a >> 2u8);
+            output[di + 1usize] = Base64.Encode6(((a & 3u8) << 4u8) | (b >> 4u8));
+            output[di + 2usize] = Base64.Encode6((b & 15u8) << 2u8);
+            output[di + 3usize] = 61u8;
+        }
+        return new string8(output, output.Length);
+    }
+
+    pub static fn GetMaxDecodedLength(charCount: usize) -> usize {
+        if ((charCount & 3usize) != 0usize) { trap("Base64 length must be a multiple of four."); }
+        return (charCount / 4usize) * 3usize;
+    }
+
+    pub static fn TryDecode(text: ReadOnlySpan<u8>, destination: Span<u8>, out bytesWritten: usize) -> bool {
+        bytesWritten = 0usize;
+        if ((text.Length & 3usize) != 0usize) { return false; }
+        if (text.Length == 0usize) { return true; }
+
+        var padding: usize = 0usize;
+        if (text[text.Length - 1usize] == 61u8) { padding += 1usize; }
+        if (text.Length >= 2usize && text[text.Length - 2usize] == 61u8) { padding += 1usize; }
+        var required = (text.Length / 4usize) * 3usize - padding;
+        if (destination.Length < required) { return false; }
+
+        var si: usize = 0usize;
+        var di: usize = 0usize;
+        while (si < text.Length) {
+            var last = si + 4usize == text.Length;
+            var c0 = text[si];
+            var c1 = text[si + 1usize];
+            var c2 = text[si + 2usize];
+            var c3 = text[si + 3usize];
+            var v0 = Base64.Decode6(c0);
+            var v1 = Base64.Decode6(c1);
+            var v2: i32 = c2 == 61u8 ? 0i32 : Base64.Decode6(c2);
+            var v3: i32 = c3 == 61u8 ? 0i32 : Base64.Decode6(c3);
+            if (v0 < 0i32 || v1 < 0i32 || v2 < 0i32 || v3 < 0i32) { return false; }
+            if (!last && (c2 == 61u8 || c3 == 61u8)) { return false; }
+            if (c2 == 61u8 && c3 != 61u8) { return false; }
+            if (c2 == 61u8 && ((v1 & 15i32) != 0i32)) { return false; }
+            if (c3 == 61u8 && c2 != 61u8 && ((v2 & 3i32) != 0i32)) { return false; }
+
+            destination[di] = (((v0 as u8) << 2u8) | ((v1 as u8) >> 4u8));
+            di += 1usize;
+            if (c2 != 61u8) {
+                destination[di] = ((((v1 as u8) & 15u8) << 4u8) | ((v2 as u8) >> 2u8));
+                di += 1usize;
+            }
+            if (c3 != 61u8) {
+                destination[di] = ((((v2 as u8) & 3u8) << 6u8) | (v3 as u8));
+                di += 1usize;
+            }
+            si += 4usize;
+        }
+        bytesWritten = di;
+        return di == required;
+    }
+
+    pub static fn Decode(text: ReadOnlySpan<u8>) -> u8[] {
+        if ((text.Length & 3usize) != 0usize) { trap("Base64 length must be a multiple of four."); }
+        var maximum = Base64.GetMaxDecodedLength(text.Length);
+        var buffer = new u8[maximum];
+        var written: usize = 0usize;
+        if (!Base64.TryDecode(text, new Span<u8>(buffer), out written)) { trap("Invalid Base64 input."); }
+        if (written == maximum) { return buffer; }
+        var result = new u8[written];
+        var i: usize = 0usize;
+        while (i < written) { result[i] = buffer[i]; i += 1usize; }
+        return result;
+    }
+}
+
+struct Base64Url {
+    pub static fn Encode(data: ReadOnlySpan<u8>) -> string8 {
+        var standard = Base64.Encode(data).ToArray();
+        var length = standard.Length;
+        var i: usize = 0usize;
+        while (i < length) {
+            if (standard[i] == 43u8) { standard[i] = 45u8; }
+            else if (standard[i] == 47u8) { standard[i] = 95u8; }
+            i += 1usize;
+        }
+        while (length > 0usize && standard[length - 1usize] == 61u8) { length -= 1usize; }
+        return new string8(standard, length);
+    }
+
+    pub static fn Decode(text: ReadOnlySpan<u8>) -> u8[] {
+        if ((text.Length & 3usize) == 1usize) { trap("Invalid Base64Url length."); }
+        if (text.Length > (~0usize) - 3usize) { trap("Base64Url input is too large."); }
+        var paddedLength = ((text.Length + 3usize) / 4usize) * 4usize;
+        var standard = new u8[paddedLength];
+        var i: usize = 0usize;
+        while (i < text.Length) {
+            var value = text[i];
+            if (value == 61u8) { trap("Base64Url input must not contain padding."); }
+            standard[i] = value == 45u8 ? 43u8 : (value == 95u8 ? 47u8 : value);
+            i += 1usize;
+        }
+        while (i < paddedLength) { standard[i] = 61u8; i += 1usize; }
+        return Base64.Decode(new ReadOnlySpan<u8>(standard));
+    }
+}
+
+// RFC 4648 Base32 (uppercase alphabet, optional '=' padding on encode).
+struct Base32 {
+    priv static pure fn EncodeChar(value:u8)->u8 {
+        return value<26u8 ? 65u8+value : 50u8+(value-26u8);
+    }
+    priv static pure fn DecodeChar(value:u8)->i32 {
+        if(value>=65u8&&value<=90u8){return (value-65u8) as i32;}
+        if(value>=97u8&&value<=122u8){return (value-97u8) as i32;}
+        if(value>=50u8&&value<=55u8){return (value-50u8+26u8) as i32;}
+        return -1i32;
+    }
+
+    pub static fn GetEncodedLength(byteCount:usize,padded:bool)->usize {
+        if(byteCount>(~0usize)-4usize){trap("Base32 length overflow.");}
+        var groups=(byteCount+4usize)/5usize;
+        if(groups>(~0usize)/8usize){trap("Base32 length overflow.");}
+        if(padded){return groups*8usize;}
+        var full=(byteCount/5usize)*8usize;var remainder=byteCount%5usize;
+        if(remainder==0usize){return full;}
+        var tail=remainder==1usize?2usize:(remainder==2usize?4usize:(remainder==3usize?5usize:7usize));
+        return full+tail;
+    }
+
+    pub static fn Encode(data:ReadOnlySpan<u8>)->string8{return Base32.Encode(data,true);}
+    pub static fn Encode(data:ReadOnlySpan<u8>,padded:bool)->string8 {
+        var output=new u8[Base32.GetEncodedLength(data.Length,padded)];var input:usize=0usize;var written:usize=0usize;
+        while(input<data.Length){
+            var remaining=data.Length-input;var count=remaining<5usize?remaining:5usize;
+            var b0=data[input];var b1=count>1usize?data[input+1usize]:0u8;var b2=count>2usize?data[input+2usize]:0u8;
+            var b3=count>3usize?data[input+3usize]:0u8;var b4=count>4usize?data[input+4usize]:0u8;
+            var chars=count==1usize?2usize:(count==2usize?4usize:(count==3usize?5usize:(count==4usize?7usize:8usize)));
+            var q=stackalloc<u8>(8usize);
+            unsafe {
+                q[0usize]=Base32.EncodeChar(b0>>3u8);
+                q[1usize]=Base32.EncodeChar(((b0&7u8)<<2u8)|(b1>>6u8));
+                q[2usize]=Base32.EncodeChar((b1>>1u8)&31u8);
+                q[3usize]=Base32.EncodeChar(((b1&1u8)<<4u8)|(b2>>4u8));
+                q[4usize]=Base32.EncodeChar(((b2&15u8)<<1u8)|(b3>>7u8));
+                q[5usize]=Base32.EncodeChar((b3>>2u8)&31u8);
+                q[6usize]=Base32.EncodeChar(((b3&3u8)<<3u8)|(b4>>5u8));
+                q[7usize]=Base32.EncodeChar(b4&31u8);
+                var i:usize=0usize;while(i<chars){output[written+i]=q[i];i+=1usize;}
+            }
+            written+=chars;
+            if(padded){while((written&7usize)!=0usize){output[written]=61u8;written+=1usize;}}
+            input+=count;
+        }
+        return new string8(output,written);
+    }
+
+    pub static fn TryDecode(text:ReadOnlySpan<u8>,destination:Span<u8>,out bytesWritten:usize)->bool {
+        bytesWritten=0usize;
+        if(text.Length==0usize){return true;}
+        var padding:usize=0usize;var end=text.Length;
+        while(end>0usize&&text[end-1usize]==61u8){padding+=1usize;end-=1usize;}
+        var remainder=end&7usize;
+        if(remainder!=0usize&&remainder!=2usize&&remainder!=4usize&&remainder!=5usize&&remainder!=7usize){return false;}
+        if(padding>0usize){
+            if((text.Length&7usize)!=0usize){return false;}
+            var expected=remainder==2usize?6usize:(remainder==4usize?4usize:(remainder==5usize?3usize:(remainder==7usize?1usize:0usize)));
+            if(padding!=expected){return false;}
+        }
+        var buffer:u64=0u64;var bits:i32=0i32;var i:usize=0usize;
+        while(i<end){
+            var decoded=Base32.DecodeChar(text[i]);if(decoded<0i32){return false;}
+            buffer=(buffer<<5u64)|(decoded as u64);bits+=5i32;
+            if(bits>=8i32){bits-=8i32;if(bytesWritten>=destination.Length){bytesWritten=0usize;return false;}destination[bytesWritten]=(buffer>>(bits as u64)) as u8;bytesWritten+=1usize;}
+            i+=1usize;
+        }
+        if(bits>0i32){var mask=(1u64<<(bits as u64))-1u64;if((buffer&mask)!=0u64){bytesWritten=0usize;return false;}}
+        return true;
+    }
+
+    pub static fn Decode(text:ReadOnlySpan<u8>)->u8[] {
+        if(text.Length>(~0usize)/5usize){trap("Base32 input is too large.");}
+        var capacity=(text.Length*5usize)/8usize;var result=new u8[capacity];var written:usize=0usize;
+        if(!Base32.TryDecode(text,new Span<u8>(result),out written)){trap("Invalid Base32 text.");}
+        return written==result.Length?result:result.SliceCopy(0usize,written);
+    }
+}

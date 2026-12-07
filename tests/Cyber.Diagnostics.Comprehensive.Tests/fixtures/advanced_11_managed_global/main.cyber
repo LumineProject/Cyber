@@ -1,0 +1,1 @@
+class Foo { var id:i32; } var g: Foo = new Foo();

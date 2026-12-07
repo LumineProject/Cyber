@@ -1,0 +1,1 @@
+import "./first" as a; import "./second" as b; fn main() -> i32 { return a.Translate<i32>(3) + b.Translate<i32>(3); }

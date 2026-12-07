@@ -1,0 +1,1 @@
+import "./two" as two; pub fn get(n: i32) -> i32 { return two.add(n); }

@@ -1,0 +1,1 @@
+fn main()->i32 { try { throw new Error(); } catch (e: Error) { return 4; } return 0; }

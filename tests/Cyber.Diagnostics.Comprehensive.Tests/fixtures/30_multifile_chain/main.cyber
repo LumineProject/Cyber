@@ -1,0 +1,1 @@
+import "./one" as one; fn main() -> i32 { return one.get(10); }

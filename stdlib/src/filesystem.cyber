@@ -1,0 +1,170 @@
+import "std/system";
+import "std/string";
+import "std/path";
+import "std/text";
+
+// Cyber Standard Library — capability-gated file-system helpers v0.11.
+// Path manipulation stays in std/path and is pure. This module performs actual I/O.
+// Lumine host calls use explicit UTF-8 pointer/length pairs so there is no hidden string ABI.
+
+when (target.runtime == .lumine) {
+	[RuntimeImport("cyber.fs.file.exists")]
+	extern fn __fsFileExists(path: u8*, pathLength: usize) -> bool;
+	[RuntimeImport("cyber.fs.file.length")]
+	extern fn __fsFileLength(path: u8*, pathLength: usize) -> i64;
+	[RuntimeImport("cyber.fs.file.read_all")]
+	extern fn __fsFileReadAll(path: u8*, pathLength: usize, destination: u8*, capacity: usize) -> usize;
+	[RuntimeImport("cyber.fs.file.write_all")]
+	extern fn __fsFileWriteAll(path: u8*, pathLength: usize, data: u8*, length: usize, append: bool) -> void;
+	[RuntimeImport("cyber.fs.file.delete")]
+	extern fn __fsFileDelete(path: u8*, pathLength: usize) -> bool;
+	[RuntimeImport("cyber.fs.file.copy")]
+	extern fn __fsFileCopy(source: u8*, sourceLength: usize, destination: u8*, destinationLength: usize,
+		overwrite: bool) -> void;
+	[RuntimeImport("cyber.fs.file.move")]
+	extern fn __fsFileMove(source: u8*, sourceLength: usize, destination: u8*, destinationLength: usize,
+		overwrite: bool) -> void;
+
+	[RuntimeImport("cyber.fs.directory.exists")]
+	extern fn __fsDirectoryExists(path: u8*, pathLength: usize) -> bool;
+	[RuntimeImport("cyber.fs.directory.create")]
+	extern fn __fsDirectoryCreate(path: u8*, pathLength: usize) -> void;
+	[RuntimeImport("cyber.fs.directory.delete")]
+	extern fn __fsDirectoryDelete(path: u8*, pathLength: usize, recursive: bool) -> bool;
+}
+
+// The portable source API is shared with native builds. A direct native file-system
+// backend is intentionally kept separate from the compiler; platform packages can later
+// bind these operations without introducing compiler magic.
+when (target.runtime == .native) {
+	fn __fsNativeUnavailable() -> void {
+		trap("std/filesystem native backend is not linked for this target.");
+	}
+	fn __fsFileExists(path: u8*, pathLength: usize) -> bool {
+		__fsNativeUnavailable();
+		return false;
+	}
+	fn __fsFileLength(path: u8*, pathLength: usize) -> i64 {
+		__fsNativeUnavailable();
+		return -1i64;
+	}
+	fn __fsFileReadAll(path: u8*, pathLength: usize, destination: u8*, capacity: usize) -> usize {
+		__fsNativeUnavailable();
+		return 0usize;
+	}
+	fn __fsFileWriteAll(path: u8*, pathLength: usize, data: u8*, length: usize, append: bool) -> void {
+		__fsNativeUnavailable();
+	}
+	fn __fsFileDelete(path: u8*, pathLength: usize) -> bool {
+		__fsNativeUnavailable();
+		return false;
+	}
+	fn __fsFileCopy(source: u8*, sourceLength: usize, destination: u8*, destinationLength: usize,
+		overwrite: bool) -> void {
+		__fsNativeUnavailable();
+	}
+	fn __fsFileMove(source: u8*, sourceLength: usize, destination: u8*, destinationLength: usize,
+		overwrite: bool) -> void {
+		__fsNativeUnavailable();
+	}
+	fn __fsDirectoryExists(path: u8*, pathLength: usize) -> bool {
+		__fsNativeUnavailable();
+		return false;
+	}
+	fn __fsDirectoryCreate(path: u8*, pathLength: usize) -> void {
+		__fsNativeUnavailable();
+	}
+	fn __fsDirectoryDelete(path: u8*, pathLength: usize, recursive: bool) -> bool {
+		__fsNativeUnavailable();
+		return false;
+	}
+}
+
+struct File {
+	pub static fn Exists(path: string8) -> bool {
+		return __fsFileExists(path.DataPointer(), path.Length);
+	}
+
+	pub static fn Length(path: string8) -> i64 {
+		var length = __fsFileLength(path.DataPointer(), path.Length);
+		if (length < 0i64) {
+			trap("File length is unavailable.");
+		}
+		return length;
+	}
+
+	pub static fn ReadAllBytes(path: string8) -> u8[] {
+		var length = File.Length(path);
+		if ((length as u64) > ((~0usize) as u64)) {
+			trap("File is too large for this target address space.");
+		}
+		var result = new u8[length as usize];
+		var written = __fsFileReadAll(path.DataPointer(), path.Length, result.GetPtr(), result.Length);
+		if (written != result.Length) {
+			trap("File changed while it was being read.");
+		}
+		return result;
+	}
+
+	pub static fn ReadAllText(path: string8) -> string8 {
+		var bytes = File.ReadAllBytes(path);
+		if (!Utf8.IsValid(new ReadOnlySpan<u8>(bytes))) {
+			trap("File does not contain valid UTF-8 text.");
+		}
+		return new string8(bytes, bytes.Length);
+	}
+
+	pub static fn WriteAllBytes(path: string8, data: ReadOnlySpan<u8>) -> void {
+		__fsFileWriteAll(path.DataPointer(), path.Length, data.DataPointer(), data.Length, false);
+	}
+
+	pub static fn WriteAllText(path: string8, text: string8) -> void {
+		File.WriteAllBytes(path, text.AsSpan());
+	}
+
+	pub static fn AppendAllBytes(path: string8, data: ReadOnlySpan<u8>) -> void {
+		__fsFileWriteAll(path.DataPointer(), path.Length, data.DataPointer(), data.Length, true);
+	}
+
+	pub static fn AppendAllText(path: string8, text: string8) -> void {
+		File.AppendAllBytes(path, text.AsSpan());
+	}
+
+	pub static fn Delete(path: string8) -> bool {
+		return __fsFileDelete(path.DataPointer(), path.Length);
+	}
+
+	pub static fn Copy(source: string8, destination: string8) -> void {
+		File.Copy(source, destination, false);
+	}
+
+	pub static fn Copy(source: string8, destination: string8, overwrite: bool) -> void {
+		__fsFileCopy(source.DataPointer(), source.Length, destination.DataPointer(), destination.Length, overwrite);
+	}
+
+	pub static fn Move(source: string8, destination: string8) -> void {
+		File.Move(source, destination, false);
+	}
+
+	pub static fn Move(source: string8, destination: string8, overwrite: bool) -> void {
+		__fsFileMove(source.DataPointer(), source.Length, destination.DataPointer(), destination.Length, overwrite);
+	}
+}
+
+struct Directory {
+	pub static fn Exists(path: string8) -> bool {
+		return __fsDirectoryExists(path.DataPointer(), path.Length);
+	}
+
+	pub static fn Create(path: string8) -> void {
+		__fsDirectoryCreate(path.DataPointer(), path.Length);
+	}
+
+	pub static fn Delete(path: string8) -> bool {
+		return Directory.Delete(path, false);
+	}
+
+	pub static fn Delete(path: string8, recursive: bool) -> bool {
+		return __fsDirectoryDelete(path.DataPointer(), path.Length, recursive);
+	}
+}

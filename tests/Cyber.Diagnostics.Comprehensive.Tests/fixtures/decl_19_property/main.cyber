@@ -1,0 +1,2 @@
+class Thing { prop Value: i32 { get; set; } }
+fn main() -> i32 { return 0; }

@@ -1,0 +1,1 @@
+fn f(p: u32*) -> u32 { unsafe { return Atomic.compareExchangeU32(p, 0u32, 1u32, 1i32, 4i32); } }

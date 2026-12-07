@@ -1,0 +1,235 @@
+import "std/system";
+
+// Cyber Standard Library — generic encoded string storage v0.10.
+//
+// The project-level `string` literal ABI is a language primitive, but this generic
+// String<TCodeUnit,TEncoding> implementation is ordinary Cyber source. Encoding marker
+// types are zero-sized library types; the compiler does not special-case this template.
+struct AsciiEncoding { }
+struct Utf8Encoding { }
+struct Utf16Encoding { }
+struct Utf32Encoding { }
+
+class String<TCodeUnit, TEncoding> {
+    // Keep data first: this makes explicit native string views cheap and gives the class
+    // a stable C-like descriptor layout (data, length, capacity). `owner` only keeps a
+    // runtime T[] alive when this String was constructed as a view over an array.
+    priv var data: TCodeUnit*;
+    priv var length: usize;
+    priv var capacity: usize;
+    priv var owner: TCodeUnit[]?;
+
+    new(data: TCodeUnit*, length: usize) {
+        this.data = data;
+        this.length = length;
+        this.capacity = length;
+        this.owner = null;
+    }
+
+    new(array: TCodeUnit[]) {
+        this.data = array.GetPtr();
+        this.length = array.Length;
+        this.capacity = this.length;
+        this.owner = array;
+    }
+
+    new(array: TCodeUnit[], length: usize) {
+        var capacity = array.Length;
+        if (length > capacity) { trap("String length exceeds the supplied array capacity."); }
+        this.data = array.GetPtr();
+        this.length = length;
+        this.capacity = capacity;
+        this.owner = array;
+    }
+
+    pub prop Length: usize => this.length;
+    pub prop Capacity: usize => this.capacity;
+    pub prop IsEmpty: bool => this.length == 0usize;
+
+    pub oper [](index: usize) -> readonly TCodeUnit& {
+        if (index >= this.length) { trap("String index is outside the valid range."); }
+        unsafe { return &this.data[index]; }
+    }
+
+    pub fn AsSpan() -> ReadOnlySpan<TCodeUnit> {
+        return new ReadOnlySpan<TCodeUnit>(this.data, this.length);
+    }
+
+    pub fn Slice(start: usize) -> ReadOnlySpan<TCodeUnit> { return this.AsSpan().Slice(start); }
+    pub fn Slice(start: usize, length: usize) -> ReadOnlySpan<TCodeUnit> { return this.AsSpan().Slice(start, length); }
+
+    pub fn Substring(start: usize) -> String<TCodeUnit, TEncoding> {
+        if (start > this.length) { trap("Substring start is outside the valid range."); }
+        return this.Substring(start, this.length - start);
+    }
+
+    pub fn Substring(start: usize, length: usize) -> String<TCodeUnit, TEncoding> {
+        if (start > this.length || length > this.length - start) { trap("Substring range is outside the valid range."); }
+        var result = new TCodeUnit[length];
+        var i: usize = 0usize;
+        while (i < length) {
+            result[i] = this.data[start + i];
+            i += 1usize;
+        }
+        return new String<TCodeUnit, TEncoding>(result, length);
+    }
+
+    pub fn IndexOf(value: TCodeUnit) -> isize {
+        var i: usize = 0usize;
+        while (i < this.length) {
+            if (this.data[i] == value) { return i as isize; }
+            i += 1usize;
+        }
+        return -1isize;
+    }
+
+    pub fn Contains(value: TCodeUnit) -> bool { return this.IndexOf(value) >= 0isize; }
+
+    pub fn LastIndexOf(value: TCodeUnit) -> isize {
+        var i = this.length;
+        while (i > 0usize) {
+            i -= 1usize;
+            if (this.data[i] == value) { return i as isize; }
+        }
+        return -1isize;
+    }
+
+    pub fn IndexOf(other: String<TCodeUnit, TEncoding>) -> isize {
+        if (other.length == 0usize) { return 0isize; }
+        if (other.length > this.length) { return -1isize; }
+        var last = this.length - other.length;
+        var start: usize = 0usize;
+        while (start <= last) {
+            var i: usize = 0usize;
+            while (i < other.length && this.data[start + i] == other.data[i]) { i += 1usize; }
+            if (i == other.length) { return start as isize; }
+            start += 1usize;
+        }
+        return -1isize;
+    }
+
+    pub fn Contains(other: String<TCodeUnit, TEncoding>) -> bool { return this.IndexOf(other) >= 0isize; }
+
+    pub fn CompareOrdinal(other: String<TCodeUnit, TEncoding>) -> i32 {
+        var count = this.length < other.length ? this.length : other.length;
+        var i: usize = 0usize;
+        while (i < count) {
+            if (this.data[i] < other.data[i]) { return -1i32; }
+            if (this.data[i] > other.data[i]) { return 1i32; }
+            i += 1usize;
+        }
+        return this.length < other.length ? -1i32 : (this.length > other.length ? 1i32 : 0i32);
+    }
+
+    pub fn StartsWith(other: String<TCodeUnit, TEncoding>) -> bool {
+        if (other.length > this.length) { return false; }
+        var i: usize = 0usize;
+        while (i < other.length) {
+            if (this.data[i] != other.data[i]) { return false; }
+            i += 1usize;
+        }
+        return true;
+    }
+
+    pub fn EndsWith(other: String<TCodeUnit, TEncoding>) -> bool {
+        if (other.length > this.length) { return false; }
+        var start = this.length - other.length;
+        var i: usize = 0usize;
+        while (i < other.length) {
+            if (this.data[start + i] != other.data[i]) { return false; }
+            i += 1usize;
+        }
+        return true;
+    }
+
+    pub fn SequenceEqual(other: String<TCodeUnit, TEncoding>) -> bool {
+        if (this.length != other.length) { return false; }
+        unsafe {
+            var i: usize = 0usize;
+            while (i < this.length) {
+                if (this.data[i] != other.data[i]) { return false; }
+                i += 1usize;
+            }
+        }
+        return true;
+    }
+
+    pub fn CopyTo(destination: Span<TCodeUnit>) -> void { this.AsSpan().CopyTo(destination); }
+    pub fn ToArray() -> TCodeUnit[] { return this.AsSpan().ToArray(); }
+
+    pub fn Clone() -> String<TCodeUnit, TEncoding> {
+        var result = this.ToArray();
+        return new String<TCodeUnit, TEncoding>(result, result.Length);
+    }
+
+    pub fn Insert(index: usize, value: String<TCodeUnit, TEncoding>) -> String<TCodeUnit, TEncoding> {
+        if (index > this.length) { trap("String insertion index is outside the valid range."); }
+        if (value.length > (~0usize) - this.length) { trap("String insertion length overflow."); }
+        var total = this.length + value.length;
+        var result = new TCodeUnit[total];
+        var i: usize = 0usize;
+        while (i < index) { result[i] = this.data[i]; i += 1usize; }
+        var j: usize = 0usize;
+        while (j < value.length) { result[index + j] = value.data[j]; j += 1usize; }
+        i = index;
+        while (i < this.length) { result[value.length + i] = this.data[i]; i += 1usize; }
+        return new String<TCodeUnit, TEncoding>(result, total);
+    }
+
+    pub fn Remove(start: usize, length: usize) -> String<TCodeUnit, TEncoding> {
+        if (start > this.length || length > this.length - start) { trap("String removal range is outside the valid range."); }
+        var total = this.length - length;
+        var result = new TCodeUnit[total];
+        var i: usize = 0usize;
+        while (i < start) { result[i] = this.data[i]; i += 1usize; }
+        var source = start + length;
+        while (source < this.length) { result[start + (source - (start + length))] = this.data[source]; source += 1usize; }
+        return new String<TCodeUnit, TEncoding>(result, total);
+    }
+
+    pub fn Replace(oldValue: TCodeUnit, newValue: TCodeUnit) -> String<TCodeUnit, TEncoding> {
+        var result = new TCodeUnit[this.length];
+        var i: usize = 0usize;
+        while (i < this.length) {
+            var value = this.data[i];
+            result[i] = value == oldValue ? newValue : value;
+            i += 1usize;
+        }
+        return new String<TCodeUnit, TEncoding>(result, result.Length);
+    }
+
+    pub fn Concat(other: String<TCodeUnit, TEncoding>) -> String<TCodeUnit, TEncoding> {
+        if (other.length > (~0usize) - this.length) { trap("String concatenation length overflow."); }
+        var total = this.length + other.length;
+        var result = new TCodeUnit[total];
+        var i: usize = 0usize;
+        while (i < this.length) {
+            result[i] = this.data[i];
+            i += 1usize;
+        }
+        var j: usize = 0usize;
+        while (j < other.length) {
+            result[this.length + j] = other.data[j];
+            j += 1usize;
+        }
+        return new String<TCodeUnit, TEncoding>(result, total);
+    }
+
+    pub oper +(other: String<TCodeUnit, TEncoding>) -> String<TCodeUnit, TEncoding> { return this.Concat(other); }
+
+    pub static fn Empty() -> String<TCodeUnit, TEncoding> {
+        var empty = new TCodeUnit[0usize];
+        return new String<TCodeUnit, TEncoding>(empty, 0usize);
+    }
+
+    pub fn DataPointer() -> TCodeUnit* { return this.data; }
+}
+
+// Explicit encoding aliases. `char8` is one UTF-8 code unit; `string8` is always UTF-8
+// regardless of the project-level `string` ABI.
+type char8 = u8;
+type char16 = u16;
+type char32 = u32;
+type string8 = String<u8, Utf8Encoding>;
+type string16 = String<u16, Utf16Encoding>;
+type string32 = String<u32, Utf32Encoding>;

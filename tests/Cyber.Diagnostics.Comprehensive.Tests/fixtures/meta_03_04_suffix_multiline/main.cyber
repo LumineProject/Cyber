@@ -1,0 +1,3 @@
+var samples: i32[3] = [2, 4, 6]; fn main() -> i32 { samples[1] = samples[1] + 5; return samples[1]; }
+
+/* additional diagnostic data */

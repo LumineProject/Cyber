@@ -1,0 +1,72 @@
+import "std/system";
+
+// P1 typed native memory views. These are ordinary Cyber generics backed by
+// external T* storage. They never allocate or own the target memory.
+// For native LLVM and unsafeMemory=true only. The caller guarantees the pointer
+// is valid and correctly aligned for atomic operations for its entire lifetime.
+//
+// Memory order is a *compile-time* property in Cyber. API methods therefore
+// encode their order as literals; accepting a runtime order parameter here would
+// be incorrect and the compiler deliberately rejects it.
+readonly struct AtomicRef<T> {
+    priv var address: T*;
+
+    new(address: T*) { this.address = address; }
+
+    pub fn Load() -> T {
+        unsafe { return Atomic.load<T>(this.address, 4); }
+    }
+    pub fn LoadAcquire() -> T {
+        unsafe { return Atomic.load<T>(this.address, 1); }
+    }
+    pub fn LoadRelaxed() -> T {
+        unsafe { return Atomic.load<T>(this.address, 0); }
+    }
+    pub fn Store(value: T) -> void {
+        unsafe { Atomic.store<T>(this.address, value, 4); }
+    }
+    pub fn StoreRelease(value: T) -> void {
+        unsafe { Atomic.store<T>(this.address, value, 2); }
+    }
+    pub fn StoreRelaxed(value: T) -> void {
+        unsafe { Atomic.store<T>(this.address, value, 0); }
+    }
+    pub fn Exchange(value: T) -> T {
+        unsafe { return Atomic.exchange<T>(this.address, value, 4); }
+    }
+    // Returns the previous value; compare it with expected to detect success.
+    pub fn CompareExchange(expected: T, desired: T) -> T {
+        unsafe { return Atomic.compareExchange<T>(this.address, expected, desired, 4, 4); }
+    }
+    pub fn CompareExchangeAcqRel(expected: T, desired: T) -> T {
+        unsafe { return Atomic.compareExchange<T>(this.address, expected, desired, 3, 1); }
+    }
+    pub fn FetchAdd(value: T) -> T {
+        unsafe { return Atomic.fetchAdd<T>(this.address, value, 4); }
+    }
+    pub fn FetchSub(value: T) -> T {
+        unsafe { return Atomic.fetchSub<T>(this.address, value, 4); }
+    }
+    pub fn FetchAnd(value: T) -> T {
+        unsafe { return Atomic.fetchAnd<T>(this.address, value, 4); }
+    }
+    pub fn FetchOr(value: T) -> T {
+        unsafe { return Atomic.fetchOr<T>(this.address, value, 4); }
+    }
+    pub fn FetchXor(value: T) -> T {
+        unsafe { return Atomic.fetchXor<T>(this.address, value, 4); }
+    }
+}
+
+readonly struct VolatileRef<T> {
+    priv var address: T*;
+
+    new(address: T*) { this.address = address; }
+
+    pub fn Load() -> T {
+        unsafe { return Volatile.load<T>(this.address); }
+    }
+    pub fn Store(value: T) -> void {
+        unsafe { Volatile.store<T>(this.address, value); }
+    }
+}

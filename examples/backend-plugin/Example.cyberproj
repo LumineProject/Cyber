@@ -1,0 +1,18 @@
+{
+	"schemaVersion": 1,
+	"name": "ExternalBackendExample",
+	"root": "main.cyber",
+	"outputType": "executable",
+	"optimization": "debug",
+	"language": { "profile": "standard", "arrays": "pointer", "strings": "zt-utf8", "implicitModules": [] },
+	"target": {
+		"runtime": "native",
+		"backend": "toy-c",
+		"backendPlugin": {
+			"executable": "python3",
+			"arguments": ["toy_c_backend.py"],
+			"supportedTriples": ["host"],
+			"supportedProfiles": ["standard"]
+		}
+	}
+}

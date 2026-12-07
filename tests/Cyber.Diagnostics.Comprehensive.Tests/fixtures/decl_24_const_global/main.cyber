@@ -1,0 +1,2 @@
+const T: i32 = 3;
+fn main() -> i32 { return 0; }

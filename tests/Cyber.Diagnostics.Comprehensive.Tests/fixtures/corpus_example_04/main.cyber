@@ -1,0 +1,19 @@
+[Section(".data.cyber")]
+[Align(64)]
+var shared: u32 = 0u32;
+
+[Section(".rodata.cyber")]
+[Align(32)]
+let constantMask: u32 = 255u32;
+
+[ThreadLocal]
+[Align(64)]
+var localCounter: u32 = 0u32;
+
+[Section(".text.cyber")]
+[Align(32)]
+fn trySwap(address: u32*, expected: u32, desired: u32) -> u32 {
+    unsafe {
+        return Atomic.compareExchangeU32(address, expected, desired, 3i32, 1i32);
+    }
+}

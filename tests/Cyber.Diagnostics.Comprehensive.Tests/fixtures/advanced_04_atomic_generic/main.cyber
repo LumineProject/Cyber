@@ -1,0 +1,1 @@
+fn f(ptr: i32*) -> i32 { unsafe { return Atomic.fetchAdd<i32>(ptr, 1, 4); } }

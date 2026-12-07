@@ -1,0 +1,198 @@
+// Source-owned standard array. `T[]` in the standard language profile is syntax sugar
+// for Array<T>; the compiler only performs the syntactic binding and knows nothing about
+// this layout. This keeps array policy in std, like a C/C++ library abstraction.
+class Array<T> {
+	priv var data: T*;
+	priv var length: usize;
+
+	new(length: usize) {
+		this.length = length;
+		// Empty arrays own no storage. The zero address is forged only inside
+		// an explicit unsafe operation; ordinary pointer nullability remains strict.
+		if (length == 0usize) {
+			unsafe { this.data = 0usize as T*; }
+		} else {
+			this.data = heapAlloc<T>(length);
+		}
+	}
+
+	finally {
+		if (this.data != null) {
+			heapFree(this.data);
+		}
+	}
+
+	pub prop Length: usize => this.length;
+	pub prop IsEmpty: bool => this.length == 0usize;
+
+	pub fn GetPtr() -> T* {
+		return this.data;
+	}
+
+	pub fn getPtr() -> T* {
+		return this.data;
+	}
+
+	pub fn Get(index: usize) -> T {
+		return this[index];
+	}
+
+	pub fn Set(index: usize, value: T) -> void {
+		this[index] = value;
+	}
+
+	pub fn TryGet(index: usize) -> Option<T> {
+		if (index >= this.length) {
+			return .None;
+		}
+		return .Some(this[index]);
+	}
+
+	pub fn First() -> T {
+		if (this.length == 0usize) {
+			trap("Array is empty.");
+		}
+		return this[0usize];
+	}
+
+	pub fn Last() -> T {
+		if (this.length == 0usize) {
+			trap("Array is empty.");
+		}
+		return this[this.length - 1usize];
+	}
+
+	pub fn IndexOf(value: T) -> isize {
+		unsafe { // stdlib raw pointer operations
+
+		var i: usize = 0usize;
+		while (i < this.length) {
+			if (this.data[i] == value) {
+				return i as isize;
+			}
+			i += 1usize;
+		}
+		return -1isize;
+		} // end stdlib raw-pointer block
+	}
+
+	pub fn Contains(value: T) -> bool {
+		return this.IndexOf(value) >= 0isize;
+	}
+
+	pub fn Fill(value: T) -> void {
+		unsafe { // stdlib raw pointer operations
+
+		var i: usize = 0usize;
+		while (i < this.length) {
+			this.data[i] = value;
+			i += 1usize;
+		}
+		} // end stdlib raw-pointer block
+	}
+
+	pub fn Swap(left: usize, right: usize) -> void {
+		unsafe { // stdlib raw pointer operations
+
+		if (left >= this.length || right >= this.length) {
+			trap("Array swap index is outside the valid range.");
+		}
+		if (left == right) {
+			return;
+		}
+		var value = this.data[left];
+		this.data[left] = this.data[right];
+		this.data[right] = value;
+		} // end stdlib raw-pointer block
+	}
+
+	pub fn Reverse() -> void {
+		if (this.length <= 1usize) {
+			return;
+		}
+		var left: usize = 0usize;
+		var right = this.length - 1usize;
+		while (left < right) {
+			this.Swap(left, right);
+			left += 1usize;
+			right -= 1usize;
+		}
+	}
+
+	pub fn CopyTo(destination: T[]) -> void {
+		this.CopyTo(destination, 0usize);
+	}
+
+	pub fn CopyTo(destination: T[], destinationIndex: usize) -> void {
+		unsafe { // stdlib raw pointer operations
+
+		if (destinationIndex > destination.Length || this.length > destination.Length - destinationIndex) {
+			trap("Destination array is too short.");
+		}
+		var i: usize = 0usize;
+		while (i < this.length) {
+			destination[destinationIndex + i] = this.data[i];
+			i += 1usize;
+		}
+		} // end stdlib raw-pointer block
+	}
+
+	pub fn Clone() -> T[] {
+		var result = new T[this.length];
+		this.CopyTo(result);
+		return result;
+	}
+
+	pub fn SliceCopy(start: usize, length: usize) -> T[] {
+		unsafe { // stdlib raw pointer operations
+
+		if (start > this.length || length > this.length - start) {
+			trap("Array slice is outside the valid range.");
+		}
+		var result = new T[length];
+		var i: usize = 0usize;
+		while (i < length) {
+			result[i] = this.data[start + i];
+			i += 1usize;
+		}
+		return result;
+		} // end stdlib raw-pointer block
+	}
+
+	pub oper [](index: usize) -> T& {
+		unsafe { // stdlib raw pointer operations
+
+		if (index >= this.length) {
+			trap("Array index is outside the valid range.");
+		}
+		unsafe { return &this.data[index]; }
+		} // end stdlib raw-pointer block
+	}
+}
+
+// Cyber Standard Library — generic core value types v0.9.
+
+struct Pair<TFirst, TSecond> {
+	pub var first: TFirst;
+	pub var second: TSecond;
+
+	new(first: TFirst, second: TSecond) {
+		this.first = first;
+		this.second = second;
+	}
+}
+
+enum Option<T> {
+	None,
+	Some(value: T)
+}
+
+enum Result<T, E> {
+	Ok(value: T),
+	Err(error: E)
+}
+
+enum Either<TLeft, TRight> {
+	Left(value: TLeft),
+	Right(value: TRight)
+}

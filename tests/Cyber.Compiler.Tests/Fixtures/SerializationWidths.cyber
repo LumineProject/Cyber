@@ -1,0 +1,18 @@
+import "std/serialization";
+fn main()->i32 {
+    if(ZigZag.Encode(-1i64)!=1u64 || ZigZag.Decode(1u64)!=-1i64){return 1i32;}
+    if(ZigZag.Encode(1i64)!=2u64 || ZigZag.Decode(2u64)!=1i64){return 2i32;}
+    var data=VarInt.Encode(300u64);
+    if(data.Length!=2usize || data[0usize]!=0xACu8 || data[1usize]!=0x02u8){return 3i32;}
+    var value:u64=0u64;var count:usize=0usize;
+    if(!VarInt.TryRead(new ReadOnlySpan<u8>(data),out value,out count)){return 4i32;}
+    if(value!=300u64 || count!=2usize){return 5i32;}
+    var maximum=VarInt.Encode(~0u64);
+    if(maximum.Length!=10usize){return 6i32;}
+    if(!VarInt.TryRead(new ReadOnlySpan<u8>(maximum),out value,out count)){return 7i32;}
+    if(value!=~0u64 || count!=10usize){return 8i32;}
+    var invalid=new u8[1usize];invalid[0usize]=0x80u8;
+    if(VarInt.TryRead(new ReadOnlySpan<u8>(invalid),out value,out count)){return 9i32;}
+    if(value!=0u64 || count!=0usize){return 10i32;}
+    return 0i32;
+}

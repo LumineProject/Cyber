@@ -1,0 +1,1 @@
+pub fn Translate<T>(n: T) -> T { return n; }

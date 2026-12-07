@@ -1,0 +1,271 @@
+import "std/string";
+
+// Cyber Standard Library — Console v0.9
+//
+// Console is ordinary Cyber code. Cyber.Compiler does not implement Write/WriteLine.
+// The only target boundary below is a raw byte sink, equivalent to the OS/CRT layer a
+// C/C++ standard library is built on. Native builds call the platform directly; Lumine
+// exposes the same byte sink as a VM syscall so script-mode output is always available.
+
+when (target.runtime == .lumine) {
+    [RuntimeImport("cyber.sys.console.write_bytes")]
+    extern fn __consolePlatformWrite(data: u8*, length: usize) -> void;
+}
+
+when (target.runtime == .native && target.os == .windows) {
+    [NativeImport("GetStdHandle")]
+    extern fn __consoleGetStdHandle(id: i32) -> void*?;
+
+    [NativeImport("WriteFile")]
+    extern fn __consoleWriteFile(handle: void*?, data: void*?, count: u32, written: u32*?, overlapped: void*?) -> i32;
+
+    fn __consolePlatformWrite(data: u8*, length: usize) -> void {
+        var handle = __consoleGetStdHandle(-11i32);
+        var offset: usize = 0usize;
+        while (offset < length) {
+            var remaining = length - offset;
+            var chunk: u32 = remaining > 2147483647usize ? 2147483647u32 : remaining as! u32;
+            var written: u32 = 0u32;
+            unsafe {
+                var address = &data[offset] as void*;
+                var ok = __consoleWriteFile(handle, address, chunk, &written, null);
+                if (ok == 0i32 || written == 0u32) {
+                    return;
+                }
+            }
+            offset += written as usize;
+        }
+    }
+}
+
+when (target.runtime == .native && (target.os == .linux || target.os == .macos || target.os == .freebsd)) {
+    [NativeImport("write")]
+    extern fn __consolePosixWrite(fd: i32, data: void*?, count: usize) -> isize;
+
+    fn __consolePlatformWrite(data: u8*, length: usize) -> void {
+        var offset: usize = 0usize;
+        while (offset < length) {
+            unsafe {
+                var address = &data[offset] as void*;
+                var wrote = __consolePosixWrite(1i32, address, length - offset);
+                if (wrote <= 0isize) {
+                    return;
+                }
+                offset += wrote as usize;
+            }
+        }
+    }
+}
+
+when (target.runtime == .native && target.os == .freestanding) {
+    fn __consolePlatformWrite(data: u8*, length: usize) -> void {
+        // Freestanding targets intentionally have no assumed console device. A board/OS
+        // package can replace this module with its UART/debug sink implementation.
+    }
+}
+
+fn __consoleWriteByte(value: u8) -> void {
+    var data = stackalloc<u8>(1);
+    unsafe { data[0usize] = value; }
+    __consolePlatformWrite(data, 1);
+}
+
+fn __consoleWriteNewLine() -> void {
+    when (target.os == .windows) {
+        __consoleWriteByte(u8'\r');
+        __consoleWriteByte(u8'\n');
+    }
+    when (target.os != .windows) {
+        __consoleWriteByte(u8'\n');
+    }
+}
+
+fn __consoleWriteUnsigned(value: u64) -> void {
+    var buffer = stackalloc<u8>(32usize);
+    var cursor: usize = 32usize;
+    var current = value;
+
+    unsafe {
+        if (current == 0u64) {
+            cursor -= 1usize;
+            buffer[cursor] = 48u8;
+        } else {
+            while (current != 0u64) {
+                var digit = current % 10u64;
+                current = current / 10u64;
+                cursor -= 1usize;
+                buffer[cursor] = 48u8 + (digit as! u8);
+            }
+        }
+
+        __consolePlatformWrite(&buffer[cursor], 32usize - cursor);
+    }
+}
+
+fn __consoleWriteSigned(value: i64) -> void {
+    if (value < 0i64) {
+        __consoleWriteByte(45u8);
+        // Bias by one before negation so i64.MinValue is handled without signed overflow.
+        var magnitude = (0i64 - (value + 1i64)) as! u64;
+        __consoleWriteUnsigned(magnitude + 1u64);
+        return;
+    }
+    __consoleWriteUnsigned(value as u64);
+}
+
+fn __consoleWriteCodePoint(codePoint: u32) -> void {
+    var bytes = stackalloc<u8>(4usize);
+    var count: usize = 0usize;
+    var cp = codePoint;
+    if (cp > 1114111u32 || (cp >= 55296u32 && cp <= 57343u32)) {
+        cp = 65533u32;
+    }
+
+    unsafe {
+        if (cp < 128u32) {
+            bytes[0usize] = cp as u8;
+            count = 1usize;
+        } else if (cp < 2048u32) {
+            bytes[0usize] = (192u32 | (cp >> 6u32)) as! u8;
+            bytes[1usize] = (128u32 | (cp & 63u32)) as! u8;
+            count = 2usize;
+        } else if (cp < 65536u32) {
+            bytes[0usize] = (224u32 | (cp >> 12u32)) as! u8;
+            bytes[1usize] = (128u32 | ((cp >> 6u32) & 63u32)) as! u8;
+            bytes[2usize] = (128u32 | (cp & 63u32)) as! u8;
+            count = 3usize;
+        } else {
+            bytes[0usize] = (240u32 | (cp >> 18u32)) as! u8;
+            bytes[1usize] = (128u32 | ((cp >> 12u32) & 63u32)) as! u8;
+            bytes[2usize] = (128u32 | ((cp >> 6u32) & 63u32)) as! u8;
+            bytes[3usize] = (128u32 | (cp & 63u32)) as! u8;
+            count = 4usize;
+        }
+        __consolePlatformWrite(bytes, count);
+    }
+}
+
+fn __consoleWriteString(value: string) -> void {
+    var length = stringLength(value);
+    var unitBytes = stringCodeUnitBytes();
+
+    if (unitBytes == 1usize) {
+        unsafe {
+            __consolePlatformWrite(dataPtr(value) as u8*, length);
+        }
+        return;
+    }
+
+    if (unitBytes == 2usize) {
+        unsafe {
+            var units = dataPtr(value) as u16*;
+            var index: usize = 0usize;
+            while (index < length) {
+                var first = units[index] as u32;
+                var cp = first;
+                if (first >= 55296u32 && first <= 56319u32 && index + 1usize < length) {
+                    var second = units[index + 1usize] as u32;
+                    if (second >= 56320u32 && second <= 57343u32) {
+                        cp = 65536u32 + ((first - 55296u32) << 10u32) + (second - 56320u32);
+                        index += 1usize;
+                    } else {
+                        cp = 65533u32;
+                    }
+                } else if (first >= 56320u32 && first <= 57343u32) {
+                    cp = 65533u32;
+                }
+                __consoleWriteCodePoint(cp);
+                index += 1usize;
+            }
+        }
+        return;
+    }
+
+    if (unitBytes == 4usize) {
+        unsafe {
+            var units = dataPtr(value) as u32*;
+            var index: usize = 0usize;
+            while (index < length) {
+                __consoleWriteCodePoint(units[index]);
+                index += 1usize;
+            }
+        }
+        return;
+    }
+
+    trap("Console cannot print a custom/disabled string ABI without a custom stdlib adapter.");
+}
+
+fn __consoleWriteFloat(value: f64) -> void {
+    if (value != value) {
+        __consoleWriteString("NaN");
+        return;
+    }
+
+    var current = value;
+    if (current < 0.0f64) {
+        __consoleWriteByte(45u8);
+        current = 0.0f64 - current;
+    }
+
+    // Portable baseline formatter. It is intentionally implemented in Cyber rather than
+    // lowered by the compiler. A future std/format module can replace this with Ryu/Dragonbox.
+    var whole = current as~ u64;
+    __consoleWriteUnsigned(whole);
+    __consoleWriteByte(46u8);
+    var fraction = current - (whole as~ f64);
+    var i: i32 = 0i32;
+    while (i < 6i32) {
+        fraction = fraction * 10.0f64;
+        var digit = fraction as~ u64;
+        __consoleWriteByte(48u8 + (digit as! u8));
+        fraction = fraction - (digit as! f64);
+        i += 1i32;
+    }
+}
+
+struct Console {
+    pub static fn Write(value: string) -> void { __consoleWriteString(value); }
+    pub static fn Write(value: string8) -> void { __consolePlatformWrite(value.DataPointer(), value.Length); }
+    pub static fn Write(value: ReadOnlySpan<u8>) -> void { __consolePlatformWrite(value.DataPointer(), value.Length); }
+    pub static fn Write(value: char) -> void { __consoleWriteCodePoint(value as u32); }
+    pub static fn Write(value: bool) -> void { if (value) { __consoleWriteString("true"); } else { __consoleWriteString("false"); } }
+    pub static fn Write(value: i8) -> void { __consoleWriteSigned(value as i64); }
+    pub static fn Write(value: i16) -> void { __consoleWriteSigned(value as i64); }
+    pub static fn Write(value: i32) -> void { __consoleWriteSigned(value as i64); }
+    pub static fn Write(value: i64) -> void { __consoleWriteSigned(value); }
+    pub static fn Write(value: u8) -> void { __consoleWriteUnsigned(value as u64); }
+    pub static fn Write(value: u16) -> void { __consoleWriteUnsigned(value as u64); }
+    pub static fn Write(value: u32) -> void { __consoleWriteUnsigned(value as u64); }
+    pub static fn Write(value: u64) -> void { __consoleWriteUnsigned(value); }
+    pub static fn Write(value: isize) -> void { __consoleWriteSigned(value as i64); }
+    pub static fn Write(value: usize) -> void { __consoleWriteUnsigned(value as u64); }
+    pub static fn Write(value: f32) -> void { __consoleWriteFloat(value as f64); }
+    pub static fn Write(value: f64) -> void { __consoleWriteFloat(value); }
+
+    pub static fn WriteLine() -> void { __consoleWriteNewLine(); }
+    pub static fn WriteLine(value: string) -> void { __consoleWriteString(value); __consoleWriteNewLine(); }
+    pub static fn WriteLine(value: string8) -> void { Console.Write(value); __consoleWriteNewLine(); }
+    pub static fn WriteLine(value: ReadOnlySpan<u8>) -> void { Console.Write(value); __consoleWriteNewLine(); }
+    pub static fn WriteLine(value: char) -> void { Console.Write(value); __consoleWriteNewLine(); }
+    pub static fn WriteLine(value: bool) -> void { Console.Write(value); __consoleWriteNewLine(); }
+    pub static fn WriteLine(value: i8) -> void { Console.Write(value); __consoleWriteNewLine(); }
+    pub static fn WriteLine(value: i16) -> void { Console.Write(value); __consoleWriteNewLine(); }
+    pub static fn WriteLine(value: i32) -> void { Console.Write(value); __consoleWriteNewLine(); }
+    pub static fn WriteLine(value: i64) -> void { Console.Write(value); __consoleWriteNewLine(); }
+    pub static fn WriteLine(value: u8) -> void { Console.Write(value); __consoleWriteNewLine(); }
+    pub static fn WriteLine(value: u16) -> void { Console.Write(value); __consoleWriteNewLine(); }
+    pub static fn WriteLine(value: u32) -> void { Console.Write(value); __consoleWriteNewLine(); }
+    pub static fn WriteLine(value: u64) -> void { Console.Write(value); __consoleWriteNewLine(); }
+    pub static fn WriteLine(value: isize) -> void { Console.Write(value); __consoleWriteNewLine(); }
+    pub static fn WriteLine(value: usize) -> void { Console.Write(value); __consoleWriteNewLine(); }
+    pub static fn WriteLine(value: f32) -> void { Console.Write(value); __consoleWriteNewLine(); }
+    pub static fn WriteLine(value: f64) -> void { Console.Write(value); __consoleWriteNewLine(); }
+
+    pub static fn Clear() -> void {
+        __consoleWriteByte(27u8);
+        __consoleWriteString("[2J");
+        __consoleWriteByte(27u8);
+        __consoleWriteString("[H");
+    }
+}

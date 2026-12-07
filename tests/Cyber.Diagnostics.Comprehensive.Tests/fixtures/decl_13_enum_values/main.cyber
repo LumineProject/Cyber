@@ -1,0 +1,2 @@
+enum Color: i32 { Red = 1, Green = 2 }
+fn main() -> i32 { return 0; }

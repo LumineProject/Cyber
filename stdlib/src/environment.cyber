@@ -1,0 +1,96 @@
+import "std/system";
+import "std/string";
+
+// Cyber Standard Library — process environment v0.11.
+// All Lumine calls are capability-gated by Environment and use explicit UTF-8 buffers.
+when (target.runtime == .lumine) {
+	[RuntimeImport("cyber.env.variable.length")]
+	extern fn __envVariableLength(name:u8*,nameLength:usize)->isize;
+	[RuntimeImport("cyber.env.variable.read")]
+	extern fn __envVariableRead(name:u8*,nameLength:usize,destination:u8*,capacity:usize)->usize;
+	[RuntimeImport("cyber.env.variable.set")]
+	extern fn __envVariableSet(name:u8*,nameLength:usize,value:u8*,valueLength:usize)->void;
+	[RuntimeImport("cyber.env.current_directory.length")]
+	extern fn __envCurrentDirectoryLength()->usize;
+	[RuntimeImport("cyber.env.current_directory.read")]
+	extern fn __envCurrentDirectoryRead(destination:u8*,capacity:usize)->usize;
+	[RuntimeImport("cyber.env.current_directory.set")]
+	extern fn __envCurrentDirectorySet(path:u8*,pathLength:usize)->void;
+	[RuntimeImport("cyber.env.processor_count")]
+	extern fn __envProcessorCount()->i32;
+}
+
+when (target.runtime == .native) {
+	fn __envUnavailable()->void {
+		trap("std/environment native backend is not linked for this target.");
+	}
+	fn __envVariableLength(name:u8*,nameLength:usize)->isize {
+		__envUnavailable();
+		return -1isize;
+	}
+	fn __envVariableRead(name:u8*,nameLength:usize,destination:u8*,capacity:usize)->usize {
+		__envUnavailable();
+		return 0usize;
+	}
+	fn __envVariableSet(name:u8*,nameLength:usize,value:u8*,valueLength:usize)->void {
+		__envUnavailable();
+	}
+	fn __envCurrentDirectoryLength()->usize {
+		__envUnavailable();
+		return 0usize;
+	}
+	fn __envCurrentDirectoryRead(destination:u8*,capacity:usize)->usize {
+		__envUnavailable();
+		return 0usize;
+	}
+	fn __envCurrentDirectorySet(path:u8*,pathLength:usize)->void {
+		__envUnavailable();
+	}
+	fn __envProcessorCount()->i32 {
+		__envUnavailable();
+		return 1i32;
+	}
+}
+
+struct Environment {
+	pub static fn TryGetVariable(name:string8,out value:string8)->bool{
+		var length=__envVariableLength(name.DataPointer(),name.Length);
+		if(length<0isize) {
+			value=string8.Empty();
+			return false;
+		}
+		var bytes=new u8[length as usize];
+		var written=__envVariableRead(name.DataPointer(),name.Length,bytes.GetPtr(),bytes.Length);
+		if(written!=bytes.Length) {
+			trap("Environment variable changed while it was being read.");
+		}
+		value=new string8(bytes,bytes.Length);
+		return true;
+	}
+
+	pub static fn GetVariable(name:string8)->Option<string8>{
+		var value=string8.Empty();
+		if(!Environment.TryGetVariable(name,out value)){return .None;}return .Some(value);
+	}
+
+	pub static fn SetVariable(name:string8,value:string8)->void{
+		__envVariableSet(name.DataPointer(),name.Length,value.DataPointer(),value.Length);
+	}
+
+	pub static fn CurrentDirectory()->string8{
+		var length=__envCurrentDirectoryLength();
+		var bytes=new u8[length];
+		var written=__envCurrentDirectoryRead(bytes.GetPtr(),bytes.Length);
+		if(written!=bytes.Length) {
+			trap("Current directory changed while it was being read.");
+		}
+		return new string8(bytes,bytes.Length);
+	}
+
+	pub static fn SetCurrentDirectory(path:string8)->void {
+		__envCurrentDirectorySet(path.DataPointer(),path.Length);
+	}
+	pub static fn ProcessorCount()->i32 {
+		return __envProcessorCount();
+	}
+}

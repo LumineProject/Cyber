@@ -1,0 +1,2 @@
+struct Vector { oper +(a: Vector, b: Vector) -> Vector { return a; } }
+fn main() -> i32 { return 0; }

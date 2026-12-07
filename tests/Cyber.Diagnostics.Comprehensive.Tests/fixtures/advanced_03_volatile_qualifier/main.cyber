@@ -1,0 +1,1 @@
+volatile var MMIO: u32 = 0;

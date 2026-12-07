@@ -1,0 +1,60 @@
+import "std/system";
+
+// Cyber Standard Library — compact deterministic binary serialization v0.11.
+// Reflection-free building blocks suitable for protocols, files and save formats.
+struct ZigZag {
+    pub static pure fn Encode(value: i64) -> u64 {
+        if (value >= 0i64) { return (value as u64) << 1u8; }
+        return (((-(value + 1i64)) as u64) << 1u8) | 1u64;
+    }
+
+    pub static pure fn Decode(value: u64) -> i64 {
+        var magnitude = (value >> 1u8) as i64;
+        if ((value & 1u64) == 0u64) { return magnitude; }
+        return -magnitude - 1i64;
+    }
+}
+
+struct VarInt {
+    pub static pure fn EncodedLength(value: u64) -> usize {
+        var current = value; var count: usize = 1usize;
+        while (current >= 0x80u64) { current >>= 7u8; count += 1usize; }
+        return count;
+    }
+
+    pub static fn Encode(value: u64) -> u8[] {
+        var result = new u8[VarInt.EncodedLength(value)]; var written:usize=0usize;
+        if (!VarInt.TryWrite(new Span<u8>(result), value, out written)) { trap("VarInt internal encoding failure."); }
+        return result;
+    }
+
+    pub static fn TryWrite(destination: Span<u8>, value: u64, out bytesWritten: usize) -> bool {
+        var required=VarInt.EncodedLength(value);
+        if(destination.Length<required){bytesWritten=0usize;return false;}
+        var current=value; var index:usize=0usize;
+        while(current>=0x80u64){destination[index]=((current as u8)&0x7Fu8)|0x80u8;current>>=7u8;index+=1usize;}
+        destination[index]=current as u8; bytesWritten=index+1usize; return true;
+    }
+
+    pub static fn TryRead(source: ReadOnlySpan<u8>, out value: u64, out bytesRead: usize) -> bool {
+        var result:u64=0u64; var index:usize=0usize;
+        while(index<source.Length&&index<10usize){
+            var current=source[index];
+            if(index==9usize&&(current&0xFEu8)!=0u8){value=0u64;bytesRead=0usize;return false;}
+            result|=((current&0x7Fu8) as u64)<<((index*7usize) as u8);
+            if((current&0x80u8)==0u8){
+                if(index>0usize&&current==0u8){value=0u64;bytesRead=0usize;return false;}
+                value=result;bytesRead=index+1usize;return true;
+            }
+            index+=1usize;
+        }
+        value=0u64;bytesRead=0usize;return false;
+    }
+
+    pub static fn EncodeSigned(value:i64)->u8[]{return VarInt.Encode(ZigZag.Encode(value));}
+    pub static fn TryReadSigned(source:ReadOnlySpan<u8>,out value:i64,out bytesRead:usize)->bool{
+        var raw:u64=0u64;var consumed:usize=0usize;
+        if(!VarInt.TryRead(source,out raw,out consumed)){value=0i64;bytesRead=0usize;return false;}
+        value=ZigZag.Decode(raw);bytesRead=consumed;return true;
+    }
+}

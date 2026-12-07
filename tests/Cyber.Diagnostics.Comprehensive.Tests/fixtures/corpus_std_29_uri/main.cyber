@@ -1,0 +1,100 @@
+import "std/system";
+import "std/string";
+import "std/text";
+
+// Cyber Standard Library — URI parsing and percent encoding v0.11.
+// Parsing is deliberately syntax-focused: DNS resolution and network policy stay in std/network.
+class Uri {
+    priv var original:string8;
+    priv var scheme:string8;
+    priv var authority:string8;
+    priv var path:string8;
+    priv var query:string8;
+    priv var fragment:string8;
+    priv var absolute:bool;
+
+    new(original:string8,scheme:string8,authority:string8,path:string8,query:string8,fragment:string8,absolute:bool){
+        this.original=original;this.scheme=scheme;this.authority=authority;this.path=path;this.query=query;this.fragment=fragment;this.absolute=absolute;
+    }
+
+    pub prop OriginalString:string8=>this.original;
+    pub prop Scheme:string8=>this.scheme;
+    pub prop Authority:string8=>this.authority;
+    pub prop Path:string8=>this.path;
+    pub prop Query:string8=>this.query;
+    pub prop Fragment:string8=>this.fragment;
+    pub prop IsAbsolute:bool=>this.absolute;
+
+    priv static pure fn IsSchemeStart(c:u8)->bool{return (c>=65u8&&c<=90u8)||(c>=97u8&&c<=122u8);}
+    priv static pure fn IsSchemeChar(c:u8)->bool{return Uri.IsSchemeStart(c)||(c>=48u8&&c<=57u8)||c==43u8||c==45u8||c==46u8;}
+    priv static pure fn HexValue(value:u8)->i32{
+        if(value>=48u8&&value<=57u8){return (value-48u8) as i32;}
+        if(value>=65u8&&value<=70u8){return (value-65u8+10u8) as i32;}
+        if(value>=97u8&&value<=102u8){return (value-97u8+10u8) as i32;}
+        return -1i32;
+    }
+    priv static fn HasValidPercentEscapes(span:ReadOnlySpan<u8>)->bool{
+        var i:usize=0usize;
+        while(i<span.Length){
+            if(span[i]!=37u8){i+=1usize;continue;}
+            if(span.Length-i<3usize){return false;}
+            if(Uri.HexValue(span[i+1usize])<0i32||Uri.HexValue(span[i+2usize])<0i32){return false;}
+            i+=3usize;
+        }
+        return true;
+    }
+
+    pub static fn TryParse(text:string8,out result:Uri)->bool{
+        var empty=string8.Empty();result=new Uri(text,empty,empty,text,empty,empty,false);
+        if(!Utf8.IsValid(text.AsSpan())){return false;}
+        var span=text.AsSpan();if(!Uri.HasValidPercentEscapes(span)){return false;}var length=span.Length;var fragmentAt=length;var queryAt=length;var i:usize=0usize;
+        while(i<length){if(span[i]==35u8){fragmentAt=i;break;}i+=1usize;}
+        i=0usize;while(i<fragmentAt){if(span[i]==63u8){queryAt=i;break;}i+=1usize;}
+        var contentEnd=queryAt<fragmentAt?queryAt:fragmentAt;
+
+        var schemeEnd:usize=length;var absolute=false;
+        if(contentEnd>0usize&&Uri.IsSchemeStart(span[0usize])){
+            i=1usize;while(i<contentEnd&&Uri.IsSchemeChar(span[i])){i+=1usize;}
+            if(i<contentEnd&&span[i]==58u8){schemeEnd=i;absolute=true;}
+        }
+
+        var scheme=absolute?text.Substring(0usize,schemeEnd):empty;var cursor=absolute?schemeEnd+1usize:0usize;var authority=empty;
+        if(cursor<=contentEnd&&contentEnd-cursor>=2usize&&span[cursor]==47u8&&span[cursor+1usize]==47u8){
+            cursor+=2usize;var authorityStart=cursor;while(cursor<contentEnd&&span[cursor]!=47u8){cursor+=1usize;}
+            authority=text.Substring(authorityStart,cursor-authorityStart);
+        }
+        var path=text.Substring(cursor,contentEnd-cursor);
+        var query=queryAt<fragmentAt?text.Substring(queryAt+1usize,fragmentAt-queryAt-1usize):empty;
+        var fragment=fragmentAt<length?text.Substring(fragmentAt+1usize,length-fragmentAt-1usize):empty;
+        result=new Uri(text,scheme,authority,path,query,fragment,absolute);return true;
+    }
+
+    pub static fn Parse(text:string8)->Uri{var result=new Uri(text,string8.Empty(),string8.Empty(),text,string8.Empty(),string8.Empty(),false);if(!Uri.TryParse(text,out result)){trap("Invalid URI.");}return result;}
+}
+
+struct UriEncoding {
+    priv static pure fn IsUnreserved(c:u8)->bool{
+        return (c>=65u8&&c<=90u8)||(c>=97u8&&c<=122u8)||(c>=48u8&&c<=57u8)||c==45u8||c==46u8||c==95u8||c==126u8;
+    }
+    priv static pure fn Hex(value:u8)->u8{return value<10u8?48u8+value:65u8+(value-10u8);}
+    priv static pure fn FromHex(value:u8)->i32{
+        if(value>=48u8&&value<=57u8){return (value-48u8) as i32;}if(value>=65u8&&value<=70u8){return (value-65u8+10u8) as i32;}if(value>=97u8&&value<=102u8){return (value-97u8+10u8) as i32;}return -1i32;
+    }
+
+    pub static fn EscapeDataString(value:string8)->string8{
+        var builder=new StringBuilder8(value.Length);var span=value.AsSpan();var i:usize=0usize;
+        while(i<span.Length){var c=span[i];if(UriEncoding.IsUnreserved(c)){builder.Append(c);}else{builder.Append(37u8);builder.Append(UriEncoding.Hex((c>>4u8)&15u8));builder.Append(UriEncoding.Hex(c&15u8));}i+=1usize;}
+        return builder.ToString();
+    }
+
+    pub static fn UnescapeDataString(value:string8)->string8{
+        var builder=new StringBuilder8(value.Length);var span=value.AsSpan();var i:usize=0usize;
+        while(i<span.Length){
+            if(span[i]!=37u8){builder.Append(span[i]);i+=1usize;continue;}
+            if(i+2usize>=span.Length){trap("Incomplete URI percent escape.");}
+            var hi=UriEncoding.FromHex(span[i+1usize]);var lo=UriEncoding.FromHex(span[i+2usize]);if(hi<0i32||lo<0i32){trap("Invalid URI percent escape.");}
+            builder.Append(((hi as u8)<<4u8)|(lo as u8));i+=3usize;
+        }
+        var result=builder.ToString();if(!Utf8.IsValid(result.AsSpan())){trap("URI percent decoding produced invalid UTF-8.");}return result;
+    }
+}

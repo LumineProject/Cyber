@@ -1,0 +1,1 @@
+struct Fixed<T, const N: usize> { var values: T[N]; }
