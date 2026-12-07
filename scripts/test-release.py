@@ -35,6 +35,19 @@ class ReleaseTests(unittest.TestCase):
 			metadata = stage / 'versions' / self.cyber / 'sdk.json'
 			metadata.parent.mkdir(parents=True)
 			metadata.write_text(json.dumps({'version': self.cyber, 'rid': rid, 'sourceCommit': self.commit}))
+			ext = '.exe' if rid.startswith('win-') else ''
+			for part, tool in (('compiler', 'cyberc'), ('build', 'cyber'), ('runtime', 'lumine')):
+				for suffix in ('.dll', '.runtimeconfig.json', '.deps.json', ext):
+					file = metadata.parent / part / (tool + suffix)
+					file.parent.mkdir(exist_ok=True)
+					file.write_bytes(b'unit-test fixture')
+			stdlib = metadata.parent / 'compiler/stdlib'
+			stdlib.mkdir()
+			for source in (ROOT / 'stdlib/src').glob('*.cyber'):
+				(stdlib / (source.stem + '.cylib')).write_bytes(b'unit-test fixture')
+			for name in ('current.txt', 'cyber.cmd', 'cyberc.cmd', 'cpm.cmd', 'lumine.cmd',
+						 'cyber', 'cyberc', 'cpm', 'lumine', 'invoke-cyber.sh'):
+				(stage / name).write_bytes(b'unit-test fixture')
 			target = output / f'Cyber-SDK-{self.cyber}-{rid}.zip'
 			release.zip_tree(stage, target)
 			(output / (target.name + '.sha256')).write_text(f'{release.sha256(target)}  {target.name}\n')
@@ -127,6 +140,62 @@ class ReleaseTests(unittest.TestCase):
 			with self.assertRaisesRegex(RuntimeError, 'Published asset differs'):
 				release.publish(directory, self.tag, 'owner/repo')
 		self.assertFalse(any(c[:3] == ('gh', 'release', 'upload') for c in calls))
+
+	def test_auto_release_creates_draft_then_uploads_then_publishes(self):
+		directory = self.assets()
+		calls = []
+		def fake_run(*args, **kwargs):
+			calls.append(args)
+			if args[:2] == ('gh', 'api'):
+				return '[[]]' if args[2].endswith('/releases') else self.commit
+			if args[:3] == ('gh', 'release', 'view'):
+				return json.dumps({'isDraft': True, 'isImmutable': False, 'assets': []})
+			return ''
+		with patch.object(release, 'source_commit', return_value=self.commit), patch.object(release, 'run', side_effect=fake_run):
+			release.publish(directory, self.tag, 'owner/repo', auto=True)
+		create = next(c for c in calls if c[:3] == ('gh', 'release', 'create'))
+		self.assertIn('--draft', create)
+		self.assertIn('--verify-tag', create)
+		self.assertIn('macOS builds are temporarily disabled', create[-1])
+		uploads = [c for c in calls if c[:3] == ('gh', 'release', 'upload')]
+		self.assertEqual(len(uploads), 4)
+		self.assertLess(calls.index(create), calls.index(uploads[0]))
+		self.assertEqual(calls[-1][:3], ('gh', 'release', 'edit'))
+
+	def test_auto_release_does_not_create_on_api_error(self):
+		directory = self.assets()
+		calls = []
+		def fake_run(*args, **kwargs):
+			calls.append(args)
+			if args[2].endswith('/releases'):
+				raise subprocess.CalledProcessError(1, args)
+			return self.commit
+		with patch.object(release, 'source_commit', return_value=self.commit), patch.object(release, 'run', side_effect=fake_run):
+			with self.assertRaises(subprocess.CalledProcessError):
+				release.publish(directory, self.tag, 'owner/repo', auto=True)
+		self.assertFalse(any(c[:2] == ('gh', 'release') for c in calls))
+
+	def test_missing_compiler_blocks_publication(self):
+		directory = self.assets()
+		rid = release.RELEASE_RIDS[0]
+		stage = self.root / rid
+		(stage / 'versions' / self.cyber / 'compiler/cyberc.dll').unlink()
+		target = directory / f'Cyber-SDK-{self.cyber}-{rid}.zip'
+		release.zip_tree(stage, target)
+		(directory / (target.name + '.sha256')).write_text(f'{release.sha256(target)}  {target.name}\n')
+		with patch.object(release, 'source_commit', return_value=self.commit), patch.object(release, 'run') as command:
+			with self.assertRaisesRegex(RuntimeError, 'Incomplete SDK.*cyberc.dll'):
+				release.publish(directory, self.tag, 'owner/repo', auto=True)
+		command.assert_not_called()
+
+	def test_automatic_matrix_excludes_macos(self):
+		self.assertEqual(release.RELEASE_RIDS, ('win-x64', 'linux-x64', 'linux-arm64'))
+		for name in ('cyber-ci.yml', 'release.yml'):
+			text = (ROOT / '.github/workflows' / name).read_text()
+			self.assertNotIn('macos-', text)
+			self.assertNotIn('osx-', text)
+		with patch.object(release.platform, 'system', return_value='Darwin'), patch.object(release.platform, 'machine', return_value='arm64'):
+			self.assertEqual(release.host_rid(), 'osx-arm64')
 
 	@unittest.skipIf(os.name == 'nt', 'POSIX launcher test')
 	def test_posix_sdk_launcher_project_pin_and_arguments(self):

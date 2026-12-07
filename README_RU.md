@@ -6,6 +6,10 @@
 
 Cyber — язык для нативных приложений, системного кода и встраиваемых скриптов. В репозитории находятся компилятор `cyberc`, сборщик `cyber`, менеджер пакетов CPM, виртуальная машина Lumine, исходники stdlib и тесты. Поддерживаются профили `freestanding`, `standard` и `script`.
 
+## Готовые SDK
+
+[GitHub Releases](https://github.com/LumineProject/Cyber/releases): Windows x64, Linux x64 и Linux ARM64. Публикация происходит автоматически после успешной сборки тега. Автоматическая сборка macOS временно отключена; для Intel и Apple Silicon сохраняется локальная сборка из исходников, но готовые macOS-архивы пока не публикуются.
+
 ## Сборка
 
 Windows: `build.cmd verify` или `build.cmd`. Linux/macOS: `./build.sh verify` или `./build.sh`.

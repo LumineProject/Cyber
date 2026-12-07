@@ -21,7 +21,9 @@ Cyber supports `freestanding` and `standard` for native targets and `script` for
 
 ## Install a release
 
-Download the SDK ZIP for your host from this repository's GitHub Releases. Verify its SHA-256 against `SHA256SUMS.txt`, extract it to a new directory and follow [the installation guide](docs/INSTALL.md). The binary SDK requires .NET Runtime 10.0, not the SDK used to build this repository.
+**Prebuilt SDK targets:** Windows x64, Linux x64 and Linux ARM64. Automated macOS builds are temporarily disabled; macOS users can build from source locally. No macOS binary is included in GitHub Releases for now.
+
+Download the SDK ZIP for your host from [GitHub Releases](https://github.com/LumineProject/Cyber/releases). A release is published automatically after pushing a version tag and successfully building all three supported release targets. Verify its SHA-256 against `SHA256SUMS.txt`, extract it to a new directory and follow [the installation guide](docs/INSTALL.md). The binary SDK requires .NET Runtime 10.0, not the SDK used to build this repository.
 
 ```sh
 cyber --version

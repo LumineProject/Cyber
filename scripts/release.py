@@ -28,7 +28,8 @@ PROJECTS = {
 TESTS = ['Cyber.Compiler.Tests', 'Cyber.Build.Tests']
 SELECTORS = ['--local-storage-only', '--crypto-lowering-only', '--static-aliases-only',
 			 '--stdlib-contracts-only', '--expression-types-only']
-RELEASE_RIDS = ('win-x64', 'linux-x64', 'linux-arm64', 'osx-x64', 'osx-arm64')
+# GitHub distribution only; host_rid() and local packaging still support macOS.
+RELEASE_RIDS = ('win-x64', 'linux-x64', 'linux-arm64')
 VERSION_RE = re.compile(r'(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\Z')
 
 
@@ -279,6 +280,8 @@ def checked_assets(directory, tag):
 	validate_tag(tag)
 	cyber, _ = versions()
 	assets = []
+	commit = source_commit(build_env())
+	require(commit is not None, 'Publication requires a git checkout')
 	for rid in RELEASE_RIDS:
 		name = f'Cyber-SDK-{cyber}-{rid}.zip'
 		archive = directory / name
@@ -289,22 +292,63 @@ def checked_assets(directory, tag):
 		with zipfile.ZipFile(archive) as z:
 			require(z.testzip() is None, f'Invalid archive: {name}')
 			meta = json.loads(z.read(f'versions/{cyber}/sdk.json'))
-			require(meta['version'] == cyber and meta['rid'] == rid and meta['sourceCommit'] == source_commit(build_env()),
+			require(meta['version'] == cyber and meta['rid'] == rid and meta['sourceCommit'] == commit,
 					f'SDK metadata/commit mismatch: {name}')
+			prefix = f'versions/{cyber}/'
+			ext = '.exe' if rid.startswith('win-') else ''
+			files = [
+				f'{part}/{tool}{suffix}'
+				for part, tool in (('compiler', 'cyberc'), ('build', 'cyber'), ('runtime', 'lumine'))
+				for suffix in ('.dll', '.runtimeconfig.json', '.deps.json', ext)
+			]
+			files += ['compiler/stdlib/' + path.stem + '.cylib'
+				for path in sorted((ROOT / 'stdlib/src').glob('*.cyber'))]
+			required = [prefix + path for path in files]
+			required += ['current.txt', 'cyber.cmd', 'cyberc.cmd', 'cpm.cmd', 'lumine.cmd'] if ext else [
+				'current.txt', 'cyber', 'cyberc', 'cpm', 'lumine', 'invoke-cyber.sh']
+			entries = {item.filename: item for item in z.infolist()}
+			for file in required:
+				require(file in entries and entries[file].file_size > 0, f'Incomplete SDK {name}: {file}')
 		assets.append(archive)
 	checksum = directory / 'SHA256SUMS.txt'
 	checksum.write_text(''.join(f'{sha256(p)}  {p.name}\n' for p in assets), encoding='ascii')
 	return [*assets, checksum]
 
 
-def publish(directory, tag, repository, draft=False):
+def release_notes(tag):
+	return (
+		f'Cyber SDK {tag[1:]} — prebuilt compiler, project CLI, CPM, Lumine Runtime and verified standard library.\n\n'
+		'**Downloads:** Windows x64, Linux x64 and Linux ARM64.\n\n'
+		'Automated macOS builds are temporarily disabled; no macOS SDK archive is published. '
+		'Local macOS source builds remain available, but are not covered by the current CI matrix.\n\n'
+		'Install .NET Runtime 10.0, verify SHA256SUMS.txt and extract the matching ZIP. '
+		'Native LLVM/mobile toolchains and NativeAOT embedding binaries are not included.'
+	)
+
+
+def ensure_release(repository, tag):
+	# A failed API call must abort, not be interpreted as a missing release.
+	pages = json.loads(run('gh', 'api', f'repos/{repository}/releases',
+		'--paginate', '--slurp', capture=True))
+	matches = [entry for page in pages for entry in page if entry['tag_name'] == tag]
+	require(len(matches) <= 1, f'Multiple releases found for {tag}')
+	if not matches:
+		run('gh', 'release', 'create', tag, '--repo', repository, '--verify-tag',
+			'--draft', '--title', f'Cyber SDK {tag[1:]}', '--notes', release_notes(tag))
+
+
+def publish(directory, tag, repository, draft=False, auto=False):
 	# Only the GitHub upload job needs contents:write; build/test never needs it.
 	paths = checked_assets(directory, tag)
 	local = source_commit(build_env())
 	remote = run('gh', 'api', f'repos/{repository}/commits/{tag}', '--jq', '.sha', capture=True)
 	require(local == remote, 'Release tag moved or does not match the built commit')
+	if auto:
+		ensure_release(repository, tag)
 	metadata = json.loads(run('gh', 'release', 'view', tag, '--repo', repository,
 							  '--json', 'isDraft,isImmutable,assets', capture=True))
+	if auto:
+		draft = metadata['isDraft']
 	require(not metadata['isImmutable'], 'Published release is immutable; attach assets to a draft before publishing.')
 	require(metadata['isDraft'] == draft, 'Expected a draft release' if draft else 'Expected an already published release')
 	existing = {a['name']: a for a in metadata['assets']}
@@ -337,10 +381,12 @@ def main():
 	pub.add_argument('--tag', required=True)
 	pub.add_argument('--repository', required=True)
 	pub.add_argument('--directory', type=Path, required=True)
-	pub.add_argument('--draft', action='store_true')
+	mode = pub.add_mutually_exclusive_group()
+	mode.add_argument('--draft', action='store_true')
+	mode.add_argument('--auto', action='store_true', help='Create a draft when absent and publish after upload')
 	args = parser.parse_args()
 	if args.command == 'publish':
-		publish(args.directory.resolve(), args.tag, args.repository, args.draft)
+		publish(args.directory.resolve(), args.tag, args.repository, args.draft, args.auto)
 	else:
 		if args.command == 'build' and args.tag:
 			validate_tag(args.tag)

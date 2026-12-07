@@ -1,14 +1,14 @@
 name: Cyber SDK Release
 on:
-  release:
-    types: [published]
+  push:
+    tags: ['v*']
   workflow_dispatch:
     inputs:
       mode:
-        description: Run on a release tag. Publish-draft attaches assets before publishing an immutable release.
+        description: Run on a release tag. Auto creates a draft if needed and publishes after verification.
         type: choice
-        options: [build-only, attach, publish-draft]
-        default: build-only
+        options: [auto, build-only, attach, publish-draft]
+        default: auto
 permissions:
   contents: read
 concurrency:
@@ -16,6 +16,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
+    if: ${{ github.event_name != 'push' || !github.event.deleted }}
     name: Build and verify ${{ matrix.rid }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
@@ -29,10 +30,6 @@ jobs:
             rid: linux-x64
           - os: ubuntu-24.04-arm
             rid: linux-arm64
-          - os: macos-15-intel
-            rid: osx-x64
-          - os: macos-15
-            rid: osx-arm64
     steps:
       - name: Require a release tag
         shell: bash
@@ -44,6 +41,9 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
+      - name: Require tag to belong to cgexp
+        shell: bash
+        run: git merge-base --is-ancestor HEAD refs/remotes/origin/cgexp
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
@@ -65,9 +65,9 @@ jobs:
           if-no-files-found: error
           retention-days: 14
   publish:
-    name: Attach verified assets
+    name: Publish verified SDK release
     needs: build
-    if: github.event_name == 'release' || inputs.mode != 'build-only'
+    if: github.event_name == 'push' || inputs.mode != 'build-only'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -86,14 +86,19 @@ jobs:
           pattern: sdk-*
           path: release-assets
           merge-multiple: true
-      - name: Attach assets (no overwrite)
+      - name: Publish assets (no overwrite)
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ github.ref_name }}
-          RELEASE_MODE: ${{ inputs.mode }}
+          RELEASE_MODE: ${{ github.event_name == 'push' && 'auto' || inputs.mode }}
           REPOSITORY: ${{ github.repository }}
         run: |
           args=(publish --tag "$RELEASE_TAG" --repository "$REPOSITORY" --directory release-assets)
-          if [ "$RELEASE_MODE" = publish-draft ]; then args+=(--draft); fi
+          case "$RELEASE_MODE" in
+            auto) args+=(--auto) ;;
+            publish-draft) args+=(--draft) ;;
+            attach) ;;
+            *) echo "Unsupported publication mode: $RELEASE_MODE" >&2; exit 1 ;;
+          esac
           python scripts/release.py "${args[@]}"

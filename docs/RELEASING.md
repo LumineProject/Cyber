@@ -30,40 +30,44 @@
 5. Упаковка ZIP, проверка CRC, распаковка во временный каталог вне репозитория, запуск `cyber new`, `cpm restore --offline`, `cyber check --locked --offline`, `cyber run` и `lumine --version`. На Windows smoke-test использует тот же PowerShell launcher, что и CMD shims.
 6. Запись результата в `artifacts/release/`, SHA-256. Успешная сборка не является криптографическим аудитом или тестированием всех нативных/mobile backend.
 
-## GitHub: обычная публикация
+## GitHub: автоматический выпуск по тегу
 
-1. Проверьте лицензию и права на исходный код, зависимости и ресурсы. Убедитесь, что `.github/workflows` присутствует в default branch и Actions разрешены.
-2. Обновите `CyberVersion` и `CHANGELOG.md`; при необходимости независимо обновите `LumineVersion`. Закоммитьте изменения. Дождитесь зелёного Cyber CI для Windows, Linux и macOS.
-3. Создайте тег, например `v0.1.0` (только если он ещё не использован), указывающий на проверенный commit.
+Автоматическая сборка macOS временно отключена (Intel и Apple Silicon). Cyber CI проверяет Windows x64, Linux x64 и Linux ARM64 на `cgexp` и в pull requests в эту ветку. Локальная сборка macOS из исходников сохранена, но не проверяется текущим CI. GitHub не публикует macOS ZIP.
+
+1. Проверьте лицензию и права на исходный код, зависимости и ресурсы. Убедитесь, что `.github/workflows` присутствует в default branch `cgexp` и Actions разрешены.
+2. Обновите `CyberVersion` и `CHANGELOG.md`; при необходимости независимо обновите `LumineVersion`. Закоммитьте изменения в `cgexp` и дождитесь зелёного Cyber CI.
+3. Создайте новый тег на проверенном коммите. Тег должен совпадать с `CyberVersion` и указывать на коммит из истории `origin/cgexp`.
 
 ```sh
+git switch cgexp
+git pull --ff-only origin cgexp
 git tag -a v0.1.0 -m "Cyber SDK 0.1.0"
 git push origin v0.1.0
 ```
 
-4. GitHub → Releases → Draft a new release → выбрать существующий тег → Publish release. Событие `release: published` автоматически запускает workflow `Cyber SDK Release`. У workflow нет зависимости от стороннего PAT; используется временный `GITHUB_TOKEN` и `contents: write` только в job публикации.
-5. Все пять runner должны успешно собрать и проверить SDK. Job публикации проверяет контрольные суммы, commit и соответствие тега версии, затем прикрепляет к релизу:
+4. Push тега `v*` автоматически запускает `Cyber SDK Release`. Для каждой из трёх платформ workflow выполняет полный release gate, сборку SDK и smoke-test распакованного архива. `Cyber CI` сам по себе не публикует бинарники.
+5. После успеха всех трёх сборок job публикации проверяет CRC, SHA-256, состав SDK, версию и commit. Если релиз ещё не существует, создаётся черновик с примечанием о временном отключении macOS. Затем загружаются три архива и файл контрольных сумм:
 
 - `Cyber-SDK-0.1.0-win-x64.zip`
 - `Cyber-SDK-0.1.0-linux-x64.zip`
 - `Cyber-SDK-0.1.0-linux-arm64.zip`
-- `Cyber-SDK-0.1.0-osx-x64.zip`
-- `Cyber-SDK-0.1.0-osx-arm64.zip`
 - `SHA256SUMS.txt`
 
-Существующие assets не заменяются; при частичной загрузке повторный запуск сравнивает уже опубликованные файлы побайтово по SHA-256 и добавляет только отсутствующие. Если новый результат отличается, выпуск следует подготовить под новым номером. Не считать пустой релиз готовым до появления шести файлов и зелёного workflow.
+6. Черновик публикуется только после загрузки всех файлов. Пользователю не нужно вручную создавать GitHub Release. Сборка не создаёт веток, не записывает бинарники в Git и не меняет теги. У workflow нет зависимости от стороннего PAT; используется временный `GITHUB_TOKEN` и `contents: write` только в job публикации.
 
-## Immutable releases (рекомендуемый безопасный вариант)
+Если сборка не удалась, публичный релиз не создаётся. Если загрузка прервана, черновик остаётся доступен владельцу. Существующие assets не заменяются; повторный запуск сравнивает уже загруженные файлы побайтово по SHA-256 и добавляет только отсутствующие. При несовпадении нужен новый номер выпуска или ручное исправление **неопубликованного** черновика владельцем. Не перемещайте уже опубликованный релизный тег.
 
-При включённых immutable releases GitHub не позволяет добавить файлы после публикации. Создайте тег и **черновик** Release для этого тега. Запустите тот же workflow вручную на теге с `mode=publish-draft`:
+## Ручной запуск и восстановление
 
 ```sh
-gh workflow run release.yml --ref v0.1.0 -f mode=publish-draft
+gh workflow run release.yml --ref v0.1.0 -f mode=auto
 ```
 
-Он сначала соберёт и прикрепит assets к черновику, затем опубликует его. Если сборка падает, черновик остаётся неопубликованным. Публикация через встроенный `GITHUB_TOKEN` не порождает новый workflow run на событии `release: published` (в отличие от публикации через UI/другие credentials). `mode=build-only` только создаёт Actions artifacts, `mode=attach` прикрепляет к уже опубликованному mutable release. Для всех ручных режимов выбирайте **тег**, не ветку. При запрете `contents: write` настройте права организации или скачайте проверенные Actions artifacts и прикрепите вручную. Не выключайте immutable releases только ради автоматизации.
+Режим `auto` создаёт черновик, если релиз отсутствует, загружает файлы и публикует черновик. Существующий mutable release проверяется и дополняется без замены файлов. `build-only` создаёт только Actions artifacts; `attach` дополняет существующий опубликованный mutable release; `publish-draft` требует существующий черновик. При immutable releases используйте `auto` либо `publish-draft` до публикации. При запрете `contents: write` настройте права организации или скачайте проверенные Actions artifacts и прикрепите вручную. Не выключайте immutable releases только ради автоматизации.
 
-Справка: [release event](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#release), [immutable releases](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository), [gh release upload](https://cli.github.com/manual/gh_release_upload).
+Важно: ручной запуск на старом теге использует старые исходники и старый workflow. Для нового конвейера нужен тег на коммите с этим обновлением. Если `v0.1.0` уже опубликован или распространялся, выпустите следующую версию. Если тег создан ошибочно и никогда не публиковался и не использовался потребителями, владелец может явно удалить его и создать заново после проверки `cgexp`.
+
+Справка: [push event](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#push), [immutable releases](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository), [gh release create](https://cli.github.com/manual/gh_release_create).
 
 ## Состав бинарного SDK
 
@@ -83,11 +87,11 @@ Cyber-SDK-<version>-<rid>.zip
     sdk/cmake/ (embedding integration helpers)
 ```
 
-SDK framework-dependent: требуется установленный .NET Runtime 10.0 соответствующей архитектуры. Пакеты CI: Windows x64, Linux x64/arm64, macOS x64/arm64; другие RID локально возможны только при наличии соответствующего хоста и поддерживаемого SDK, CI их не сертифицирует. Нативные apphost исполняемые файлы присутствуют в архивах; launchers сохраняют возможность запуска DLL через dotnet. LLVM, Android/iOS SDK и NativeAOT bridge не включены. Отдельная сборка C ABI — `scripts/publish-native.ps1` или `.sh`, с необходимым нативным toolchain; не объявляется частью managed SDK gate.
+SDK framework-dependent: требуется установленный .NET Runtime 10.0 соответствующей архитектуры. Пакеты CI: Windows x64 и Linux x64/arm64. macOS x64/arm64 и другие поддерживаемые RID локально возможны при наличии соответствующего хоста и SDK, но CI их сейчас не сертифицирует. Нативные apphost исполняемые файлы присутствуют в архивах; launchers сохраняют возможность запуска DLL через dotnet. LLVM, Android/iOS SDK и NativeAOT bridge не включены. Отдельная сборка C ABI — `scripts/publish-native.ps1` или `.sh`, с необходимым нативным toolchain; не объявляется частью managed SDK gate.
 
 ## Before first public release
 
 - Выбрать и добавить `LICENSE`, проверить права и notices сторонних компонентов.
 - Защитить default branch и release tags, включить required CI checks; при необходимости ограничить release job через GitHub Environments.
-- Проверить свежий checkout на Windows/Linux/macOS, скачать и распаковать SDK, проверить PATH и VS Code extension с новым релизом.
+- Проверить свежий checkout на Windows/Linux, скачать и распаковать SDK, проверить PATH и VS Code extension с новым релизом.
 - SHA-256 проверяет целостность, не заменяет цифровую подпись. Package signing и независимый публичный registry не входят в этот выпуск.

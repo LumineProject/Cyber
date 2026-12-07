@@ -12,6 +12,6 @@ The 0.1.0 source baseline integrates CPM v1 and the fixes through hotfix 09. The
 | Native | LLVM backend and external backend protocol; host-specific native targets need LLVM/linker toolchains. |
 | Platforms | Android/iOS and desktop packaging code; device and signing validation remain separate. |
 | Modules | Owner-aware ordinary/generic calls; full symbol isolation/re-export semantics remain incomplete. |
-| SDK | Managed framework-dependent Windows x64, Linux x64/arm64, macOS Intel/Apple Silicon release matrix; NativeAOT and mobile binaries not included. |
+| SDK | Managed framework-dependent Windows x64 and Linux x64/arm64 release matrix. Automatic macOS builds temporarily disabled; source builds retained but not covered by CI. NativeAOT and mobile binaries not included. |
 
 See [releasing](RELEASING.md) for the automated gate and [CPM](PACKAGE_MANAGER.md) for package constraints.

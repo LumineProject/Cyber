@@ -39,17 +39,24 @@ Compare the digest to the corresponding line in the release checksum file. For a
 
 ## macOS (Intel / Apple Silicon)
 
-Choose `osx-x64` for Intel and `osx-arm64` for Apple Silicon; install the matching .NET 10 runtime. Example for Apple Silicon:
+Automated macOS builds are temporarily disabled. GitHub Releases currently contain Windows and Linux SDKs only. macOS support remains in the source build system; local builds are not covered by the current CI matrix.
+
+Install .NET SDK 10 and Python 3.10+ for your Mac architecture, then clone the source repository and check out the desired release tag. From the repository root:
 
 ```sh
-shasum -a 256 Cyber-SDK-0.1.0-osx-arm64.zip
-unzip Cyber-SDK-0.1.0-osx-arm64.zip -d "$HOME/.local/cyber-sdk"
+./build.sh
+```
+
+After a successful build, use the local SDK ZIP from `artifacts/release/` (`osx-x64` for Intel, `osx-arm64` for Apple Silicon). Example on Apple Silicon:
+
+```sh
+unzip artifacts/release/Cyber-SDK-0.1.0-osx-arm64.zip -d "$HOME/.local/cyber-sdk"
 chmod +x "$HOME/.local/cyber-sdk/"{cyber,cyberc,cpm,lumine,invoke-cyber.sh}
 export PATH="$HOME/.local/cyber-sdk:$PATH"
 cyber --version
 ```
 
-Use the corresponding checksum from `SHA256SUMS.txt`. Update your shell profile for persistent PATH. For Linux arm64 choose the `linux-arm64` archive.
+Compare its digest with the local `.sha256` file. No prebuilt macOS download is promised until automated macOS builds are restored.
 
 ## Side-by-side versions
 
